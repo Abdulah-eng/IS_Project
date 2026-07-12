@@ -7,7 +7,7 @@ cl.exe /LD /nologo proxy.cpp stubs.obj /Fe:desktopshellext.dll /link /DEF:deskto
 
 Running generate_registry.exe:-
 
-g++ -o generate_registry.exe generate_registry.cpp -static -mconsole -municode
+g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline generate_registry.cpp pipeline/text_utils.cpp pipeline/registry.cpp -o generate_registry.exe -static -mconsole -municode -ladvapi32
 .\generate_registry.exe "HKCU\Software\Classes\CLSID\{0968e258-16c7-4dba-aa86-462dd61e31a3}\InprocServer32" "C:\Windows\system32\desktopshellext.dll"
 
 
@@ -25,7 +25,7 @@ Full pipeline (recommended):-
 2. Open x64 Native Tools for Visual Studio Command Prompt in the project directory
 3. Build and run the pipeline:
 
-g++ -std=c++17 -O2 -Wall -Wextra com_hijack_pipeline.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
+g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/text_utils.cpp pipeline/csv.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/options.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
 py -3 -m pip install pefile
 .\com_hijack_pipeline.exe input.txt --python py
 
@@ -36,5 +36,16 @@ Optional flags:
   --skip-registry          Build proxy DLL but do not write HKCU key
 
 Notes:
-  - Do NOT pass -municode with g++/MinGW; it causes "undefined reference to wWinMain".
+  - Do NOT pass -municode when building com_hijack_pipeline.exe with g++/MinGW.
   - Run from x64 Native Tools for Visual Studio Command Prompt so ml64.exe and cl.exe are on PATH.
+  - If you see LNK1112 "x64 conflicts with target machine type x86", you are in an x86 MSVC prompt.
+    Check with: echo %VSCMD_ARG_TGT_ARCH%
+    It must print: x64
+
+Project layout:
+  com_hijack_pipeline.cpp     thin entry point
+  generate_registry.cpp       thin entry point (shares pipeline/registry.cpp)
+  generate_proxy.py           thin entry point (calls proxy/ package)
+  pipeline/                   C++ modules (csv, candidate, command_runner, registry, ...)
+  proxy/                      Python modules (exports, writer, cli)
+

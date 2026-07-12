@@ -1,1 +1,1 @@
-"sihost.exe","4352","1:20:28.4653239 PM","HKCU\Software\Classes\CLSID\{8580ca99-925D-4537-959B-B7C9EA45FC01}\InprocServer32","1:20:28.4660421 PM","HKCR","HKCR\CLSID\{8580ca99-925D-4537-959B-B7C9EA45FC01}\InprocServer32","%systemroot%\system32\desktopshellext.dll"
+"sihost.exe","4352","1:20:29.5644474 PM","HKCU\Software\Classes\CLSID\{3B17FD9C-F7CF-4736-AF6B-616C2D1ED854}\InprocServer32","1:20:29.5650710 PM","HKCR","HKCR\CLSID\{3B17FD9C-F7CF-4736-AF6B-616C2D1ED854}\InprocServer32","%systemroot%\system32\activationmanager.dll"
