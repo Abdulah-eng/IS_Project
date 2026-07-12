@@ -1,6 +1,6 @@
 #include "registry.h"
 
-#include "text_utils.h"
+#include "candidate.h"
 
 #include <windows.h>
 
@@ -9,6 +9,8 @@
 #include <stdexcept>
 
 namespace pipeline {
+
+// this function removes extra spaces, converts / into \, and removes prefixes such as HKCU\ or HKEY_CURRENT_USER\
 
 std::wstring normalizeRegistrySubkey(std::wstring path) {
     path = trimW(path);
@@ -29,6 +31,7 @@ std::wstring normalizeRegistrySubkey(std::wstring path) {
     return path;
 }
 
+// this function creates the registry entries for the hijacked proxy DLL
 void createHijackRegistry(const std::wstring& hkcuPath,
                           const std::wstring& proxyDllPath,
                           const bool verbose) {

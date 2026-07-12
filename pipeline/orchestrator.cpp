@@ -3,7 +3,6 @@
 #include "candidate.h"
 #include "proxy_builder.h"
 #include "registry.h"
-#include "text_utils.h"
 
 #include <filesystem>
 #include <iostream>

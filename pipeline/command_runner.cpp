@@ -1,6 +1,6 @@
 #include "command_runner.h"
 
-#include "text_utils.h"
+#include "candidate.h"
 
 #include <iostream>
 #include <iterator>

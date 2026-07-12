@@ -1,1 +1,1 @@
-"ShellHost.exe","6536","HKCU\Software\Classes\CLSID\{DBCE7E40-7345-439D-B12C-114A11819A09}\InprocServer32","C:\Windows\System32\MrmCoreR.dll"
+"Explorer.EXE","6888","HKCU\Software\Classes\CLSID\{88FC85D3-7090-4F53-8F7A-EB0268162788}\InprocServer32","C:\Windows\System32\Taskbar.dll"

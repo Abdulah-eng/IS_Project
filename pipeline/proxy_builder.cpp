@@ -1,7 +1,7 @@
 #include "proxy_builder.h"
 
 #include "command_runner.h"
-#include "text_utils.h"
+#include "candidate.h"
 
 #include <filesystem>
 #include <sstream>

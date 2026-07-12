@@ -7,7 +7,7 @@ cl.exe /LD /nologo proxy.cpp stubs.obj /Fe:desktopshellext.dll /link /DEF:deskto
 
 Running generate_registry.exe:-
 
-g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline generate_registry.cpp pipeline/text_utils.cpp pipeline/registry.cpp -o generate_registry.exe -static -mconsole -municode -ladvapi32
+g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline generate_registry.cpp pipeline/candidate.cpp pipeline/registry.cpp -o generate_registry.exe -static -mconsole -municode -ladvapi32
 .\generate_registry.exe "HKCU\Software\Classes\CLSID\{0968e258-16c7-4dba-aa86-462dd61e31a3}\InprocServer32" "C:\Windows\system32\desktopshellext.dll"
 
 
@@ -25,7 +25,7 @@ Full pipeline (recommended):-
 2. Open x64 Native Tools for Visual Studio Command Prompt in the project directory
 3. Build and run the pipeline:
 
-g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/text_utils.cpp pipeline/csv.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
+g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
 py -3 -m pip install pefile
 .\com_hijack_pipeline.exe
 
@@ -40,6 +40,6 @@ Project layout:
   com_hijack_pipeline.cpp     thin entry point
   generate_registry.cpp       thin entry point (shares pipeline/registry.cpp)
   generate_proxy.py           thin entry point (calls proxy/ package)
-  pipeline/                   C++ modules (csv, candidate, command_runner, registry, ...)
+  pipeline/                   C++ modules (candidate, command_runner, registry, ...)
   proxy/                      Python modules (exports, writer, cli)
 
