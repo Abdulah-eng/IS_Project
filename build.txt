@@ -25,15 +25,9 @@ Full pipeline (recommended):-
 2. Open x64 Native Tools for Visual Studio Command Prompt in the project directory
 3. Build and run the pipeline:
 
-g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/text_utils.cpp pipeline/csv.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/options.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
+g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/text_utils.cpp pipeline/csv.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
 py -3 -m pip install pefile
-.\com_hijack_pipeline.exe input.txt --python py
-
-Optional flags:
-  --output-dir build       Proxy build directory (default: build)
-  --python py              Python executable (use "py" if MSYS python lacks pefile)
-  --skip-build             Only generate proxy sources
-  --skip-registry          Build proxy DLL but do not write HKCU key
+.\com_hijack_pipeline.exe
 
 Notes:
   - Do NOT pass -municode when building com_hijack_pipeline.exe with g++/MinGW.

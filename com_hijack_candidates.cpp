@@ -242,11 +242,7 @@ std::string getField(const std::vector<std::string>& fields, std::size_t index) 
 struct Candidate {
     std::string process;
     std::string pid;
-    std::string missingTime;
     std::string hkcuPath;
-    std::string fallbackTime;
-    std::string fallbackHive;
-    std::string fallbackKeyPath;
     std::string dllPath;
 };
 
@@ -384,18 +380,13 @@ int main(int argc, char* argv[]) {
             Candidate candidate{
                 missing.process,
                 missing.pid,
-                missing.time,
                 missing.path,
-                fallback->time,
-                fallback->reg.hiveName,
-                fallback->path,
                 dllPath
             };
 
             const std::string dedupeKey =
                 upperAscii(candidate.process) + "|" + trim(candidate.pid) + "|" +
                 upperAscii(normalizeRegistryPath(candidate.hkcuPath)) + "|" +
-                upperAscii(normalizeRegistryPath(candidate.fallbackKeyPath)) + "|" +
                 upperAscii(candidate.dllPath);
 
             if (!dedupe || seen.insert(dedupeKey).second) {
@@ -411,15 +402,11 @@ int main(int argc, char* argv[]) {
             output = &outputFile;
         }
 
-        *output << "Process Name,PID,Missing Time,HKCU Missing Path,Fallback Time,Fallback Hive,Fallback Key Path,DLL Path\n";
+        *output << "Process Name,PID,HKCU Missing Path,DLL Path\n";
         for (const auto& c : candidates) {
             *output << csvEscape(c.process) << ','
                     << csvEscape(c.pid) << ','
-                    << csvEscape(c.missingTime) << ','
                     << csvEscape(c.hkcuPath) << ','
-                    << csvEscape(c.fallbackTime) << ','
-                    << csvEscape(c.fallbackHive) << ','
-                    << csvEscape(c.fallbackKeyPath) << ','
                     << csvEscape(c.dllPath) << '\n';
         }
 

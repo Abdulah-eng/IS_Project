@@ -1,13 +1,11 @@
-#include "pipeline/options.h"
 #include "pipeline/orchestrator.h"
 
 #include <exception>
 #include <iostream>
 
-int main(int argc, char* argv[]) {
+int main() {
     try {
-        const pipeline::PipelineOptions options = pipeline::parseArgs(argc, argv);
-        return pipeline::runPipeline(options);
+        return pipeline::runPipeline();
     } catch (const std::exception& ex) {
         std::cerr << "[-] Error: " << ex.what() << '\n';
         return 1;

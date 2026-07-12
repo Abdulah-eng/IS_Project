@@ -10,6 +10,7 @@ namespace fs = std::filesystem;
 
 namespace pipeline {
 
+// parse the candidate input from the input file
 CandidateInput parseCandidateInput(const fs::path& inputPath) {
     std::ifstream input(inputPath, std::ios::binary);
     if (!input) throw std::runtime_error("Cannot open input file: " + inputPath.string());
@@ -20,18 +21,17 @@ CandidateInput parseCandidateInput(const fs::path& inputPath) {
     }
 
     const std::vector<std::string> fields = parseCsvRecord(record);
-    if (fields.size() < 8) {
+    if (fields.size() < 4) {
         throw std::runtime_error(
-            "Input row must contain at least 8 CSV fields "
-            "(Process, PID, Missing Time, HKCU Path, Fallback Time, Fallback Hive, "
-            "Fallback Key Path, DLL Path).");
+            "Input row must contain 4 CSV fields "
+            "(Process, PID, HKCU Path, DLL Path).");
     }
 
     CandidateInput candidate;
     candidate.process = trim(fields[0]);
     candidate.pid = trim(fields[1]);
-    candidate.hkcuPath = trim(fields[3]);
-    candidate.dllPath = trim(fields[7]);
+    candidate.hkcuPath = trim(fields[2]);
+    candidate.dllPath = trim(fields[3]);
 
     if (candidate.hkcuPath.empty()) {
         throw std::runtime_error("HKCU Missing Path is empty in input row.");
@@ -42,6 +42,7 @@ CandidateInput parseCandidateInput(const fs::path& inputPath) {
     return candidate;
 }
 
+// resolve the DLL path from the raw DLL path
 std::wstring resolveDllPath(const std::string& rawDllPath) {
     const std::wstring expanded = expandEnvironmentVariables(utf8ToWide(rawDllPath));
     const fs::path resolved = fs::weakly_canonical(fs::absolute(expanded));
@@ -51,6 +52,8 @@ std::wstring resolveDllPath(const std::string& rawDllPath) {
     return resolved.wstring();
 }
 
+// get the base name of the DLL
+// the base name is the name of the DLL without the extension
 std::string getDllBaseName(const std::string& dllPath) {
     fs::path path = fs::path(utf8ToWide(dllPath)).filename();
     std::string name = wideToUtf8(path.wstring());

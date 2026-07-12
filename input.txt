@@ -1,1 +1,1 @@
-"sihost.exe","4352","1:20:29.5644474 PM","HKCU\Software\Classes\CLSID\{3B17FD9C-F7CF-4736-AF6B-616C2D1ED854}\InprocServer32","1:20:29.5650710 PM","HKCR","HKCR\CLSID\{3B17FD9C-F7CF-4736-AF6B-616C2D1ED854}\InprocServer32","%systemroot%\system32\activationmanager.dll"
+"ShellHost.exe","6536","HKCU\Software\Classes\CLSID\{DBCE7E40-7345-439D-B12C-114A11819A09}\InprocServer32","C:\Windows\System32\MrmCoreR.dll"
