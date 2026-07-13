@@ -1,1 +1,1 @@
-"Explorer.EXE","6888","HKCU\Software\Classes\CLSID\{BCDE0395-E52F-467C-8E3D-C4579291692E}\InprocServer32","%SystemRoot%\System32\MMDevApi.dll"
+"Explorer.EXE","6888","HKCU\Software\Classes\CLSID\{65A04334-9DD4-4FA2-94DB-A62922B8BA24}\InprocServer32","%SystemRoot%\System32\twinui.appcore.dll"

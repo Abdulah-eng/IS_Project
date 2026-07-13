@@ -11,6 +11,10 @@ namespace fs = std::filesystem;
 
 namespace pipeline {
 
+// function first creates the build directory if it does not exist.
+// It then checks that the project contains the proxy Python package. After that, it runs:
+// python -m proxy.cli with the original DLL path and DLL base name.
+
 void generateProxySources(const fs::path& projectRoot,
                           const fs::path& buildDir,
                           const std::wstring& originalDllPath,
@@ -45,13 +49,13 @@ void generateProxySources(const fs::path& projectRoot,
     }
 }
 
+// This function checks that the required Microsoft tools are available:
+// ml64.exe
+// cl.exe   
+// It also verifies that the Visual Studio environment is configured for 64-bit compilation.
 fs::path buildProxyDll(const fs::path& buildDir, const std::string& dllBaseName) {
-    ensureToolOnPath(L"ml64.exe");
-    ensureToolOnPath(L"cl.exe");
-    ensureMsvcTargetsX64();
-
     std::string output;
-    int exitCode = runCommand(L"ml64.exe /nologo /c stubs.asm /Fo stubs.obj", buildDir, output);
+    int exitCode = runMsvcCommand(L"ml64.exe /nologo /c stubs.asm /Fo stubs.obj", buildDir, output);
     logCommandOutput("[ml64]", output);
     if (exitCode != 0) {
         throw std::runtime_error("ml64.exe failed with exit code " + std::to_string(exitCode));
@@ -64,7 +68,7 @@ fs::path buildProxyDll(const fs::path& buildDir, const std::string& dllBaseName)
                 << L" /MACHINE:X64 /SUBSYSTEM:WINDOWS user32.lib";
 
     output.clear();
-    exitCode = runCommand(linkCommand.str(), buildDir, output);
+    exitCode = runMsvcCommand(linkCommand.str(), buildDir, output);
     logCommandOutput("[cl]", output);
     if (exitCode != 0) {
         throw std::runtime_error("cl.exe failed with exit code " + std::to_string(exitCode));

@@ -1,9 +1,11 @@
 building the DLL manually:-
 
-Run this in x64 Native Tools for Visual Studio Command Prompt
+From PowerShell or Command Prompt in the build directory:
 
 ml64.exe /c stubs.asm /Fo stubs.obj
 cl.exe /LD /nologo proxy.cpp stubs.obj /Fe:desktopshellext.dll /link /DEF:desktopshellext.def /SUBSYSTEM:WINDOWS user32.lib
+
+(The pipeline locates Visual Studio automatically; manual builds still need MSVC on PATH or vcvars64.bat.)
 
 
 Building COM Hijack DLL:
@@ -17,7 +19,7 @@ g++ -std=c++17 -O2 -Wall -Wextra com_hijack_candidates.cpp -o com_hijack_candida
 Full pipeline (recommended):-
 
 1. Put one candidates.csv row into input.txt
-2. Open x64 Native Tools for Visual Studio Command Prompt in the project directory
+2. Open PowerShell or Command Prompt in the project directory
 3. Build and run the pipeline:
 
 g++ -std=c++17 -O2 -Wall -Wextra -I. -Ipipeline com_hijack_pipeline.cpp pipeline/candidate.cpp pipeline/command_runner.cpp pipeline/registry.cpp pipeline/proxy_builder.cpp pipeline/orchestrator.cpp -o com_hijack_pipeline.exe -static -mconsole -ladvapi32
@@ -26,13 +28,11 @@ py -3 -m pip install pefile
 
 Notes:
   - Do NOT pass -municode when building com_hijack_pipeline.exe with g++/MinGW.
-  - Run from x64 Native Tools for Visual Studio Command Prompt so ml64.exe and cl.exe are on PATH.
-  - If you see LNK1112 "x64 conflicts with target machine type x86", you are in an x86 MSVC prompt.
-    Check with: echo %VSCMD_ARG_TGT_ARCH%
-    It must print: x64
+  - Visual Studio with the "Desktop development with C++" workload must be installed.
+    The pipeline auto-detects MSVC via vswhere and runs vcvars64.bat internally.
+  - g++ must be on PATH to compile the pipeline executable (e.g. MSYS2 ucrt64).
 
 Project layout:
   com_hijack_pipeline.cpp     thin entry point
   pipeline/                   C++ modules (candidate, command_runner, registry, ...)
   proxy/                      Python package (exports, writer, cli)
-
