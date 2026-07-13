@@ -13,17 +13,20 @@ namespace pipeline {
 
 namespace {
 
-constexpr const char* kInputPath = "input.txt";
 constexpr const char* kOutputDir = "build";
 
 } // namespace
 
 int runPipeline() {
-    const fs::path inputPath = fs::absolute(kInputPath);
     const fs::path buildDir = fs::absolute(kOutputDir);
 
-    std::cout << "[*] Reading candidate row from: " << inputPath.string() << '\n';
-    const CandidateInput candidate = parseCandidateInput(inputPath);
+// 1. Embed the input data directly by initializing the struct
+// Note: Ensure the field assignments match your CandidateInput definition.
+    CandidateInput candidate;
+    candidate.process   = "Explorer.EXE";
+    candidate.pid       = "6888";
+    candidate.hkcuPath  = R"(HKCU\Software\Classes\CLSID\{65A04334-9DD4-4FA2-94DB-A62922B8BA24}\InprocServer32)";
+    candidate.dllPath   = R"(%SystemRoot%\System32\twinui.appcore.dll)";
 
     const std::wstring originalDllPath = resolveDllPath(candidate.dllPath);
     const std::string dllBaseName = getDllBaseName(candidate.dllPath);

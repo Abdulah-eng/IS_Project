@@ -17,7 +17,6 @@ std::string wideToUtf8(const std::wstring& text);
 std::wstring expandEnvironmentVariables(const std::wstring& input);
 
 // Candidate input parsing
-CandidateInput parseCandidateInput(const std::filesystem::path& inputPath);
 std::wstring resolveDllPath(const std::string& rawDllPath);
 std::string getDllBaseName(const std::string& dllPath);
 
