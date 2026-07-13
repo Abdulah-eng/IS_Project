@@ -1,9 +1,12 @@
 #include "proxy_builder.h"
 
-#include "command_runner.h"
 #include "candidate.h"
+#include "command_runner.h"
+#include "pe_exports.h"
 
 #include <filesystem>
+#include <fstream>
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 
@@ -11,48 +14,117 @@ namespace fs = std::filesystem;
 
 namespace pipeline {
 
-// function first creates the build directory if it does not exist.
-// It then checks that the project contains the proxy Python package. After that, it runs:
-// python -m proxy.cli with the original DLL path and DLL base name.
+namespace {
 
-void generateProxySources(const fs::path& projectRoot,
-                          const fs::path& buildDir,
-                          const std::wstring& originalDllPath,
-                          const std::string& dllBaseName,
-                          const std::string& pythonExe) {
-    fs::create_directories(buildDir);
-
-    const fs::path proxyPackage = projectRoot / "proxy";
-    if (!fs::exists(proxyPackage)) {
-        throw std::runtime_error("Missing proxy/ package in project root.");
+std::string escapeBackslashes(const std::string& path) {
+    std::string escaped;
+    escaped.reserve(path.size());
+    for (char ch : path) {
+        if (ch == '\\') escaped += "\\\\";
+        else escaped.push_back(ch);
     }
+    return escaped;
+}
 
-    std::wostringstream command;
-    command << L"set PYTHONPATH=" << projectRoot.wstring()
-            << L"&& " << utf8ToWide(pythonExe)
-            << L" -m proxy.cli"
-            << L" \"" << originalDllPath << L'"'
-            << L' ' << utf8ToWide(dllBaseName);
+void writeDefFile(const fs::path& path,
+                  const std::string& dllName,
+                  const std::vector<NamedExport>& exports) {
+    std::ofstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Failed to write " + path.string());
 
-    std::string output;
-    const int exitCode = runCommand(command.str(), buildDir, output);
-    logCommandOutput("[proxy.cli]", output);
-    if (exitCode != 0) {
-        throw std::runtime_error("proxy.cli failed with exit code " + std::to_string(exitCode));
-    }
-
-    const fs::path defFile = buildDir / (dllBaseName + ".def");
-    const fs::path proxyCpp = buildDir / "proxy.cpp";
-    const fs::path stubsAsm = buildDir / "stubs.asm";
-    if (!fs::exists(defFile) || !fs::exists(proxyCpp) || !fs::exists(stubsAsm)) {
-        throw std::runtime_error("Proxy generation did not produce expected source files.");
+    file << "LIBRARY " << dllName << "\nEXPORTS\n";
+    for (const NamedExport& exportEntry : exports) {
+        file << "    " << exportEntry.name << " @" << exportEntry.ordinal << "\n";
     }
 }
 
-// This function checks that the required Microsoft tools are available:
-// ml64.exe
-// cl.exe   
-// It also verifies that the Visual Studio environment is configured for 64-bit compilation.
+void writeProxyCpp(const fs::path& path,
+                   const std::string& realDllPath,
+                   const std::vector<NamedExport>& exports) {
+    std::ofstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Failed to write " + path.string());
+
+    const std::string escapedPath = escapeBackslashes(realDllPath);
+    const std::size_t exportCount = exports.size();
+
+    file << "#include <windows.h>\n\n";
+    file << "extern \"C\" FARPROC proxy_fns[" << exportCount << "];\n\n";
+    file << "FARPROC proxy_fns[" << exportCount << "] = { 0 };\n\n";
+    file << "static HMODULE realDll = NULL;\n\n";
+    file << "DWORD WINAPI LabThread(LPVOID)\n";
+    file << "{\n";
+    file << "    MessageBoxA(NULL, \"Proxy DLL loaded successfully\", \"Proxy Lab\", MB_OK);\n";
+    file << "    return 0;\n";
+    file << "}\n\n";
+    file << "BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)\n";
+    file << "{\n";
+    file << "    if (reason == DLL_PROCESS_ATTACH)\n";
+    file << "    {\n";
+    file << "        DisableThreadLibraryCalls(hModule);\n\n";
+    file << "        realDll = LoadLibraryA(\"" << escapedPath << "\");\n\n";
+    file << "        if (!realDll)\n";
+    file << "        {\n";
+    file << "            return FALSE;\n";
+    file << "        }\n\n";
+
+    for (std::size_t index = 0; index < exports.size(); ++index) {
+        file << "        proxy_fns[" << index << "] = GetProcAddress(realDll, \""
+             << exports[index].name << "\");\n";
+    }
+
+    file << "\n        CreateThread(NULL, 0, LabThread, NULL, 0, NULL);\n";
+    file << "    }\n\n";
+    file << "    if (reason == DLL_PROCESS_DETACH)\n";
+    file << "    {\n";
+    file << "        if (realDll)\n";
+    file << "        {\n";
+    file << "            FreeLibrary(realDll);\n";
+    file << "        }\n";
+    file << "    }\n\n";
+    file << "    return TRUE;\n";
+    file << "}\n";
+}
+
+void writeStubsAsm(const fs::path& path, const std::vector<NamedExport>& exports) {
+    std::ofstream file(path, std::ios::binary);
+    if (!file) throw std::runtime_error("Failed to write " + path.string());
+
+    file << "EXTERN proxy_fns:QWORD\n";
+    file << ".code\n\n";
+
+    for (std::size_t index = 0; index < exports.size(); ++index) {
+        const std::size_t offset = index * 8;
+        file << "PUBLIC " << exports[index].name << "\n";
+        file << exports[index].name << " PROC\n";
+        file << "    jmp QWORD PTR [proxy_fns + " << offset << "]\n";
+        file << exports[index].name << " ENDP\n\n";
+    }
+
+    file << "END\n";
+}
+
+} // namespace
+
+void generateProxySources(const fs::path& buildDir,
+                          const std::wstring& originalDllPath,
+                          const std::string& dllBaseName) {
+    fs::create_directories(buildDir);
+
+    const std::vector<NamedExport> exports = readNamedExports(originalDllPath);
+    const std::wstring absoluteDllPath = resolveAbsoluteDllPath(originalDllPath);
+    const std::string realDllPath = wideToUtf8(absoluteDllPath);
+
+    writeDefFile(buildDir / (dllBaseName + ".def"), dllBaseName, exports);
+    writeProxyCpp(buildDir / "proxy.cpp", realDllPath, exports);
+    writeStubsAsm(buildDir / "stubs.asm", exports);
+
+    std::cout << "[+] Generated proxy.cpp\n";
+    std::cout << "[+] Generated stubs.asm\n";
+    std::cout << "[+] Generated " << dllBaseName << ".def\n";
+    std::cout << "[+] Total exports: " << exports.size() << '\n';
+    std::cout << "[+] Real DLL path embedded: " << realDllPath << '\n';
+}
+
 fs::path buildProxyDll(const fs::path& buildDir, const std::string& dllBaseName) {
     std::string output;
     int exitCode = runMsvcCommand(L"ml64.exe /nologo /c stubs.asm /Fo stubs.obj", buildDir, output);

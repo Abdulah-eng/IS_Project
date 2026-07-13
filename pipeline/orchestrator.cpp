@@ -15,12 +15,10 @@ namespace {
 
 constexpr const char* kInputPath = "input.txt";
 constexpr const char* kOutputDir = "build";
-constexpr const char* kPythonExe = "py";
 
 } // namespace
 
 int runPipeline() {
-    const fs::path projectRoot = fs::current_path();
     const fs::path inputPath = fs::absolute(kInputPath);
     const fs::path buildDir = fs::absolute(kOutputDir);
 
@@ -37,7 +35,7 @@ int runPipeline() {
     std::wcout << L"[+] Proxy base name  : " << utf8ToWide(dllBaseName) << L'\n';
 
     std::cout << "[*] Generating proxy sources in: " << buildDir.string() << '\n';
-    generateProxySources(projectRoot, buildDir, originalDllPath, dllBaseName, kPythonExe);
+    generateProxySources(buildDir, originalDllPath, dllBaseName);
 
     std::cout << "[*] Building proxy DLL...\n";
     const fs::path proxyDllPath = buildProxyDll(buildDir, dllBaseName);
