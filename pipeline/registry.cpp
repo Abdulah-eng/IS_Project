@@ -10,8 +10,8 @@
 
 namespace pipeline {
 
-// this function removes extra spaces, converts / into \, and removes prefixes such as HKCU\ or HKEY_CURRENT_USER\
-
+/* this function removes extra spaces, converts / into \, and removes prefixes such as HKCU\ or HKEY_CURRENT_USER\
+*/
 std::wstring normalizeRegistrySubkey(std::wstring path) {
     path = trimW(path);
     std::replace(path.begin(), path.end(), L'/', L'\\');

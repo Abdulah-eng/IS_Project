@@ -18,22 +18,23 @@ void generateProxySources(const fs::path& projectRoot,
                           const std::string& pythonExe) {
     fs::create_directories(buildDir);
 
-    const fs::path proxyScript = projectRoot / "generate_proxy.py";
-    if (!fs::exists(proxyScript)) {
-        throw std::runtime_error("Missing generate_proxy.py in project root.");
+    const fs::path proxyPackage = projectRoot / "proxy";
+    if (!fs::exists(proxyPackage)) {
+        throw std::runtime_error("Missing proxy/ package in project root.");
     }
 
     std::wostringstream command;
-    command << utf8ToWide(pythonExe)
-            << L" \"" << proxyScript.wstring() << L'"'
+    command << L"set PYTHONPATH=" << projectRoot.wstring()
+            << L"&& " << utf8ToWide(pythonExe)
+            << L" -m proxy.cli"
             << L" \"" << originalDllPath << L'"'
             << L' ' << utf8ToWide(dllBaseName);
 
     std::string output;
     const int exitCode = runCommand(command.str(), buildDir, output);
-    logCommandOutput("[generate_proxy.py]", output);
+    logCommandOutput("[proxy.cli]", output);
     if (exitCode != 0) {
-        throw std::runtime_error("generate_proxy.py failed with exit code " + std::to_string(exitCode));
+        throw std::runtime_error("proxy.cli failed with exit code " + std::to_string(exitCode));
     }
 
     const fs::path defFile = buildDir / (dllBaseName + ".def");

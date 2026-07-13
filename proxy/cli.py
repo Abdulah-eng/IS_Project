@@ -9,7 +9,7 @@ from proxy.writer import write_proxy_sources
 def main(argv: list[str] | None = None) -> int:
     args = argv if argv is not None else sys.argv[1:]
     if len(args) != 2:
-        print(r"Usage: python generate_proxy.py C:\Windows\System32\oleaut32.dll oleaut32")
+        print(r"Usage: py -m proxy.cli C:\Windows\System32\oleaut32.dll oleaut32")
         return 1
 
     dll_path, dll_name = args

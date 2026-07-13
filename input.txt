@@ -1,1 +1,1 @@
-"Explorer.EXE","6888","HKCU\Software\Classes\CLSID\{88FC85D3-7090-4F53-8F7A-EB0268162788}\InprocServer32","C:\Windows\System32\Taskbar.dll"
+"Explorer.EXE","6888","HKCU\Software\Classes\CLSID\{BCDE0395-E52F-467C-8E3D-C4579291692E}\InprocServer32","%SystemRoot%\System32\MMDevApi.dll"
