@@ -1,5 +1,0 @@
-LIBRARY twinui.appcore
-EXPORTS
-    DllCanUnloadNow @1
-    DllGetActivationFactory @2
-    DllGetClassObject @3
