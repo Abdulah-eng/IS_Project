@@ -1,0 +1,6 @@
+Run this in x64 Native Tools for Visual Studio Command Prompt
+
+g++ -std=c++17 -O2 -Wall -Wextra build_proxy.cpp -o build_proxy.exe -static -mconsole
+py -3 -m pip install pefile
+.\build_proxy.exe C:\Windows\system32\desktopshellext.dll
+.\build_proxy.exe C:\Windows\system32\desktopshellext.dll build desktopshellext

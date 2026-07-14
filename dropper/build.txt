@@ -1,0 +1,13 @@
+Using MSVC (Command Line)
+If you are using the Visual Studio Developer Command Prompt, you compile the resource script first, then link it with your C++ file:
+
+rc.exe resources.rc
+cl.exe main.cpp resources.res /EHsc /link /OUT:PackagedApp.exe
+
+
+Using MinGW / g++
+If you are using g++, you use windres to compile the resource file into an object file that g++ can understand:
+
+cd c:\Users\abdul\Downloads\projects\com_hijacking\dropper
+windres resources.rc -O coff -o resources.o
+g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static

@@ -1,0 +1,2 @@
+g++ -std=c++17 -O2 -Wall -Wextra com_hijack_candidates.cpp -o com_hijack_candidates.exe
+.\com_hijack_candidates.exe Logfile.csv candidates.csv --require-dll
