@@ -1,0 +1,23 @@
+Prerequisites:
+  - Python 3 with pefile (`py -3 -m pip install pefile`)
+  - g++ and windres (MinGW)
+  - Visual Studio x64 C++ build tools (cl.exe, ml64.exe via vcvars64)
+
+From the repo root:
+
+  py -3 pipeline\build.py
+
+Optional:
+  py -3 pipeline\build.py candidate.txt
+  py -3 pipeline\build.py candidate.txt -i 0
+  py -3 pipeline\build.py candidate.txt -o output
+
+candidate.txt formats:
+  Recon output (4 columns):
+    "Process.exe","1234","HKCU\Software\Classes\CLSID\{GUID}\InprocServer32","C:\Windows\System32\foo.dll"
+
+  Minimal (2 columns):
+    "C:\Windows\System32\foo.dll","{GUID}"
+
+Output:
+  output\<dll_name>\PackagedApp.exe
