@@ -1,2 +1,8 @@
-g++ -std=c++17 -O2 -Wall -Wextra com_hijack_candidates.cpp -o com_hijack_candidates.exe
+g++ -std=c++17 -O2 -Wall -Wextra -I. main.cpp -o com_hijack_candidates.exe
 .\com_hijack_candidates.exe Logfile.csv candidates.csv --require-dll
+
+# Optional: pick technique explicitly (default is inproc-server32)
+# .\com_hijack_candidates.exe Logfile.csv candidates.csv --technique inproc-server32 --require-dll
+
+g++ -std=c++17 -O2 remove_duplicates.cpp -o remove_duplicates.exe
+remove_duplicates.exe input.csv output.csv
