@@ -1,11 +1,19 @@
 #pragma once
 
 #include <algorithm>
+#include <initializer_list>
 #include <string>
 
 #include "string_utils.hpp"
 
 enum class Hive { Other, HKCU, HKLM, HKCR };
+
+inline bool hiveMatches(Hive h, std::initializer_list<Hive> allowed) {
+    for (Hive a : allowed) {
+        if (h == a) return true;
+    }
+    return false;
+}
 
 struct ParsedRegistryPath {
     Hive hive = Hive::Other;

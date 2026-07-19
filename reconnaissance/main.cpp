@@ -46,7 +46,19 @@ int main(int argc, char* argv[]) {
                 << "Usage: " << argv[0]
                 << " <procmon.csv> [output.csv] [--technique NAME]\n"
                 << "       [--max-gap N] [--require-dll] [--no-dedupe]\n"
-                << "Techniques: inproc-server32 (default)\n";
+                << "       [--check-signatures] [--min-repeat N]\n"
+                << "       [--no-active-shadow] [--no-empty-default]\n"
+                << "Techniques: inproc-server32 (default)\n"
+                << "\n"
+                << "  --require-dll         Drop findings where no DLL path could be resolved.\n"
+                << "  --no-dedupe           Keep every raw match instead of deduplicating.\n"
+                << "  --max-gap N           Rows to scan forward when correlating (0 = unbounded).\n"
+                << "  --check-signatures    Live Authenticode check (Windows only, needs the\n"
+                << "                        DLL still reachable at its recorded path).\n"
+                << "  --min-repeat N        Threshold for the empty-default repeated-activation\n"
+                << "                        check (default 3).\n"
+                << "  --no-active-shadow    Skip the \"HKCU already present\" shadow check.\n"
+                << "  --no-empty-default    Skip the repeated empty-default-value check.\n";
             return 1;
         }
 
@@ -64,6 +76,15 @@ int main(int argc, char* argv[]) {
             } else if (arg == "--max-gap") {
                 if (i + 1 >= argc) throw std::runtime_error("--max-gap requires a number");
                 opts.maxGap = static_cast<std::size_t>(std::stoull(argv[++i]));
+            } else if (arg == "--check-signatures") {
+                opts.checkSignatures = true;
+            } else if (arg == "--min-repeat") {
+                if (i + 1 >= argc) throw std::runtime_error("--min-repeat requires a number");
+                opts.minRepeat = static_cast<std::size_t>(std::stoull(argv[++i]));
+            } else if (arg == "--no-active-shadow") {
+                opts.includeActiveShadow = false;
+            } else if (arg == "--no-empty-default") {
+                opts.includeEmptyDefault = false;
             } else if (arg == "--technique") {
                 if (i + 1 >= argc) throw std::runtime_error("--technique requires a name");
                 techniqueName = argv[++i];

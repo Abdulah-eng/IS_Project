@@ -20,3 +20,15 @@ inline std::string upperAscii(std::string s) {
 inline bool iequals(const std::string& a, const std::string& b) {
     return upperAscii(trim(a)) == upperAscii(trim(b));
 }
+
+// True if `hay` contains `needleUpper` (needleUpper must already be uppercase).
+inline bool containsUpper(const std::string& hay, const std::string& needleUpper) {
+    return upperAscii(hay).find(needleUpper) != std::string::npos;
+}
+
+inline std::string stripSurroundingQuotes(std::string s) {
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
+        s = s.substr(1, s.size() - 2);
+    }
+    return s;
+}
