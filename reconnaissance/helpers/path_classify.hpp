@@ -1,109 +1,115 @@
-//An Access Control List (ACL) in Windows is a list of permissions attached to an object (like a file, folder, or Active Directory resource) that defines exactly which users and groups are authorized to access, modify, or interact with it
 #pragma once
 
-#include <algorithm>
+#include <windows.h>
+#include <aclapi.h>
 #include <string>
+#include <iostream>
+#include <filesystem> // Required for parsing parent directories
 
-#include "string_utils.hpp"
+#pragma comment(lib, "advapi32.lib")
 
-// A Procmon export tells us nothing about actual DACLs -- only paths and
-// outcomes. This module encodes well-known *default* Windows layout rules
-// (a per-user profile is writable by that user, System32/Program Files are
-// not, etc.) so candidates can be triaged quickly. It is a heuristic aid,
-// not a substitute for actually checking the ACL (icacls) on the target
-// system.
+enum class Writability { UserWritable, ProtectedSystem, Unknown };
 
-// UserWritable (standard user can write there by default), 
-// PossiblyWritable (writable on many default installs, but hardening-dependent), 
-// ProtectedSystem (admin/system only by default), 
-// Unknown (no rule matched).
-enum class Writability { UserWritable, PossiblyWritable, ProtectedSystem, Unknown };
+inline std::wstring stringToWstring(const std::string& str) {
+    if (str.empty()) return std::wstring();
+    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
+    std::wstring wstrTo(size_needed, 0);
+    MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
+    return wstrTo;
+}
 
-// writabilityToString converts the Writability enum to a string.
 inline std::string writabilityToString(Writability w) {
     switch (w) {
-        case Writability::UserWritable:    return "User-Writable";
-        case Writability::PossiblyWritable: return "Possibly Writable (verify ACL)";
-        case Writability::ProtectedSystem: return "Protected (Admin/System)";
-        default:                           return "Unknown";
+        case Writability::UserWritable:    return "User-Writable (Verified via ACL)";
+        case Writability::ProtectedSystem: return "Protected (Access Denied)";
+        default:                           return "Unknown (Path unreadable/missing)";
     }
 }
 
-// Two normalizations before any marker matching happens:
-// 1. Convert all forward slashes to backslashes.
-// 2. Convert all letters to uppercase.
-inline std::string normalizeSlashesUpper(const std::string& rawPath) {
-    std::string p = upperAscii(rawPath);
-    std::replace(p.begin(), p.end(), '/', '\\');
-    return p;
-}
-
-// Heuristic path classification for the common user-writable locations
-// named in COM-hijack guidance: %APPDATA%, %LOCALAPPDATA%, %TEMP%,
-// Downloads, Desktop, Documents, and other per-profile locations.
 inline Writability classifyPathWritability(const std::string& rawPath) {
-    if (trim(rawPath).empty()) return Writability::Unknown;
-    const std::string p = normalizeSlashesUpper(rawPath);
+    if (rawPath.empty()) return Writability::Unknown;
 
-    // The userWritableMarkers array contains the paths that are writable by the current user.
-    static const char* userWritableMarkers[] = {
-        "\\APPDATA\\ROAMING\\",
-        "\\APPDATA\\LOCAL\\",
-        "\\APPDATA\\LOCALLOW\\",
-        "\\DOWNLOADS\\",
-        "\\DESKTOP\\",
-        "\\DOCUMENTS\\",
-        "\\USERS\\PUBLIC\\",
-        "\\ONEDRIVE\\",
-    };
-    // Iterate through the userWritableMarkers array and check if the path contains any of the markers.
-    for (const auto* marker : userWritableMarkers) {
-        if (p.find(marker) != std::string::npos) return Writability::UserWritable;
-    }
+    std::wstring currentPath = stringToWstring(rawPath);
+    PACL pDacl = NULL;
+    PSECURITY_DESCRIPTOR pSD = NULL;
+    DWORD dwRes = ERROR_SUCCESS;
 
-    // %TEMP% for a service/system context and \ProgramData are writable by
-    // "Users" on many default installs, but this varies with hardening, so
-    // treat them as a weaker signal than an actual per-profile path.
-    if (p.find("\\WINDOWS\\TEMP\\") != std::string::npos) return Writability::PossiblyWritable;
-    if (p.find("\\PROGRAMDATA\\") != std::string::npos) return Writability::PossiblyWritable;
+    // 1. Walk up the directory tree until we find a path that exists
+    while (!currentPath.empty()) {
+        dwRes = GetNamedSecurityInfoW(
+            currentPath.c_str(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            NULL, NULL, &pDacl, NULL, &pSD
+        );
 
-    // Any other path under \Users\<name>\... is still inside that user's
-    // own profile and is therefore effectively user-writable even if it
-    // didn't match one of the specific markers above.
-    const std::size_t usersPos = p.find("\\USERS\\");
-    if (usersPos != std::string::npos) {
-        const std::size_t nameStart = usersPos + 7; // length of "\USERS\"
-        const std::size_t nextSlash = p.find('\\', nameStart);
-        if (nextSlash != std::string::npos && nextSlash > nameStart) {
-            return Writability::UserWritable;
+        if (dwRes == ERROR_SUCCESS) {
+            break; // We found an existing file/folder and read its ACL
         }
+
+        // If the error is anything OTHER than "file/path not found", abort.
+        // E.g., ERROR_ACCESS_DENIED means we don't even have permission to read the ACL.
+        if (dwRes != ERROR_FILE_NOT_FOUND && dwRes != ERROR_PATH_NOT_FOUND) {
+            return Writability::Unknown;
+        }
+
+        // Use std::filesystem to safely get the parent directory
+        std::filesystem::path fsPath(currentPath);
+        std::filesystem::path parentFsPath = fsPath.parent_path();
+
+        // If there is no parent (e.g., bare filename like "evil.dll") 
+        // or we hit the root drive (e.g., "C:\"), stop looking.
+        if (parentFsPath.empty() || parentFsPath == fsPath) {
+            return Writability::Unknown;
+        }
+
+        // Update the path to the parent directory and try again
+        currentPath = parentFsPath.wstring();
     }
 
-    // The protectedMarkers array contains the paths that are protected by the system.
-    static const char* protectedMarkers[] = {
-        "\\WINDOWS\\SYSTEM32\\",
-        "\\WINDOWS\\SYSWOW64\\",
-        "\\WINDOWS\\WINSXS\\",
-        "\\PROGRAM FILES\\",
-        "\\PROGRAM FILES (X86)\\",
-        "\\WINDOWS\\",
-    };
-    for (const auto* marker : protectedMarkers) {
-        if (p.find(marker) != std::string::npos) return Writability::ProtectedSystem;
+    // If we exhausted the loop without success, fail safely.
+    if (dwRes != ERROR_SUCCESS) {
+        return Writability::Unknown;
     }
 
-    return Writability::Unknown;
-}
+    // 2. Get the current process token
+    HANDLE hToken = NULL;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &hToken)) {
+        LocalFree(pSD);
+        return Writability::Unknown;
+    }
 
-// A bare filename with no directory component ("evil.dll") relies on the
-// Windows DLL search order to be resolved, which frequently includes
-// locations a standard user can influence. This is a related but distinct
-// hijack primitive worth flagging alongside writable-path findings.
-inline bool isUnqualifiedDllPath(const std::string& rawPath) {
-    const std::string p = trim(rawPath);
-    if (p.empty()) return false;
-    if (p.find('\\') != std::string::npos) return false;
-    if (p.find('/') != std::string::npos) return false;
-    if (p.size() > 1 && p[1] == ':') return false;
-    return true;
+    // 3. Get the SID of the current user
+    DWORD tokenInfoLength = 0;
+    GetTokenInformation(hToken, TokenUser, NULL, 0, &tokenInfoLength);
+    PTOKEN_USER pTokenUser = (PTOKEN_USER)malloc(tokenInfoLength);
+    
+    if (!GetTokenInformation(hToken, TokenUser, pTokenUser, tokenInfoLength, &tokenInfoLength)) {
+        free(pTokenUser);
+        CloseHandle(hToken);
+        LocalFree(pSD);
+        return Writability::Unknown;
+    }
+
+    // 4. Ask Windows what rights this specific SID has on the DACL
+    TRUSTEE_W trustee = {0};
+    BuildTrusteeWithSidW(&trustee, pTokenUser->User.Sid);
+
+    ACCESS_MASK accessRights = 0;
+    GetEffectiveRightsFromAclW(pDacl, &trustee, &accessRights);
+
+    // 5. Clean up memory allocations
+    free(pTokenUser);
+    CloseHandle(hToken);
+    LocalFree(pSD);
+
+    // 6. Check for write permissions
+    // Note: For folders, FILE_WRITE_DATA maps to FILE_ADD_FILE, which is exactly
+    // what we need to confirm if a user can drop a payload/file into that folder.
+    if ((accessRights & FILE_WRITE_DATA) == FILE_WRITE_DATA || 
+        (accessRights & GENERIC_WRITE) == GENERIC_WRITE) {
+        return Writability::UserWritable;
+    }
+
+    return Writability::ProtectedSystem;
 }
