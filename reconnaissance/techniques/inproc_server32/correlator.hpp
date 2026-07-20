@@ -27,6 +27,9 @@
 // is registered per-user yet, but COM checks HKCU first, so anyone who can
 // write that key (no admin rights required) controls activation for this
 // user from then on.
+
+// input: a ProcmonRow and an InprocServer32PathInfo
+// output: true if the row is a HKCU Missing Event, false otherwise
 inline bool isHkcuMissEvent(const ProcmonRow& row, const InprocServer32PathInfo& reg) {
     return iequals(row.operation, "RegOpenKey") &&
            iequals(row.result, "NAME NOT FOUND") &&
@@ -38,6 +41,9 @@ inline bool isHkcuMissEvent(const ProcmonRow& row, const InprocServer32PathInfo&
 // HKCU and it *was* there. Since HKCU wins over HKLM/HKCR, this is an
 // active per-user override -- either a legitimate customization or an
 // already-planted hijack -- and is worth flagging either way.
+
+// input: a ProcmonRow and an InprocServer32PathInfo
+// output: true if the row is a HKCU Present Event, false otherwise
 inline bool isHkcuPresentEvent(const ProcmonRow& row, const InprocServer32PathInfo& reg) {
     return iequals(row.operation, "RegOpenKey") &&
            iequals(row.result, "SUCCESS") &&
@@ -48,6 +54,9 @@ inline bool isHkcuPresentEvent(const ProcmonRow& row, const InprocServer32PathIn
 // Open Event: the exact InprocServer32 key opened successfully in one of
 // the given hives (used both for the HKLM/HKCR fallback after a miss, and
 // to double check a matching HKCU entry).
+
+// input: a ProcmonRow, an InprocServer32PathInfo, and a list of allowed hives
+// output: true if the row is a Open Success Event, false otherwise
 inline bool isOpenSuccessEvent(const ProcmonRow& row,
                                const InprocServer32PathInfo& rowReg,
                                const InprocServer32PathInfo& targetReg,
