@@ -1,10 +1,10 @@
-#include <string>
+#include "StringUtils.h"
+
 #include <algorithm>
+#include <cctype>
 #include <regex>
 
-class StringUtils {
-public:
-    // Converts a string to lowercase for case-insensitive comparisons
+// Converts a string to lowercase for case-insensitive comparisons
 
     /*
     ToLower(std::string str)
@@ -19,13 +19,13 @@ public:
     // Output: "hkcu\software\classes\clsid\{1234...}\inprocserver32"
     */
     
-    static std::string ToLower(std::string str) {
-        std::transform(str.begin(), str.end(), str.begin(), 
-            [](unsigned char c){ return std::tolower(c); });
-        return str;
-    }
+std::string StringUtils::ToLower(std::string str) {
+    std::transform(str.begin(), str.end(), str.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return str;
+}
 
-    // Checks if a string contains a substring (case-insensitive)
+// Checks if a string contains a substring (case-insensitive)
 
     /*
 
@@ -42,14 +42,16 @@ public:
     // Output: true
 
     */ 
-    static bool ContainsIgnoreCase(const std::string& mainStr, const std::string& subStr) {
-        std::string mainLower = ToLower(mainStr);
-        std::string subLower = ToLower(subStr);
-        return mainLower.find(subLower) != std::string::npos;
-    }
+bool StringUtils::ContainsIgnoreCase(
+    const std::string& mainStr,
+    const std::string& subStr) {
+    std::string mainLower = ToLower(mainStr);
+    std::string subLower = ToLower(subStr);
+    return mainLower.find(subLower) != std::string::npos;
+}
 
-    // Extracts a CLSID from a registry path.
-    // E.g., HKCU\Software\Classes\CLSID\{1234...-5678}\InprocServer32 -> {1234...}
+// Extracts a CLSID from a registry path.
+// E.g., HKCU\Software\Classes\CLSID\{1234...-5678}\InprocServer32 -> {1234...}
 
     /*
     ExtractCLSID(std::string path)
@@ -69,15 +71,13 @@ public:
     // Output: ""
     */ 
 
-    static std::string ExtractCLSID(const std::string& path) {
-        // Regex for standard CLSID format: {8-4-4-4-12 hex chars}
-        static const std::regex clsidRegex(R"(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\})");
-        std::smatch match;
-        
-        if (std::regex_search(path, match, clsidRegex)) {
-            return match.str(0); // Returns the matched {CLSID}
-        }
-        return "";
+std::string StringUtils::ExtractCLSID(const std::string& path) {
+    // Regex for standard CLSID format: {8-4-4-4-12 hex chars}
+    static const std::regex clsidRegex(R"(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\})");
+    std::smatch match;
+
+    if (std::regex_search(path, match, clsidRegex)) {
+        return match.str(0); // Returns the matched {CLSID}
     }
-    
-};
+    return "";
+}

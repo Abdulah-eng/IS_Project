@@ -1,9 +1,7 @@
+#include "registryUtils.h"
 #include "StringUtils.h"
-#include <string>
 
-class RegistryUtils {
-public:
-    // Strips WOW6432Node to normalize 32-bit and 64-bit registry paths
+// Strips WOW6432Node to normalize 32-bit and 64-bit registry paths
 
     /*
     NormalizePath(std::string rawPath)
@@ -19,30 +17,28 @@ public:
     // Output: "hklm\software\classes\clsid\{1234-5678}\inprocserver32"
 
     */ 
-    static std::string NormalizePath(const std::string& rawPath) {
-        std::string path = StringUtils::ToLower(rawPath);
-        
-        // Remove wow6432node\ to treat 32/64 bit paths identically
-        size_t pos = path.find("\\wow6432node\\");
-        if (pos != std::string::npos) {
-            path.replace(pos, 13, "\\"); // replace \wow6432node\ with \
-        
-        }
-        return path;
-    }
+std::string RegistryUtils::NormalizePath(const std::string& rawPath) {
+    std::string path = StringUtils::ToLower(rawPath);
 
-    static bool IsHKCU(const std::string& path) {
-        return path.find("HKCU\\") == 0 || path.find("hkcu\\") == 0;
+    // Remove wow6432node to treat 32-bit and 64-bit paths identically.
+    const std::string redirectedSegment = "\\wow6432node\\";
+    const size_t pos = path.find(redirectedSegment);
+    if (pos != std::string::npos) {
+        path.replace(pos, redirectedSegment.size(), "\\");
     }
+    return path;
+}
 
-    static bool IsHKLM(const std::string& path) {
-        return path.find("HKLM\\") == 0 || path.find("hklm\\") == 0;
-    }
+bool RegistryUtils::IsHKCU(const std::string& path) {
+    return StringUtils::ToLower(path).rfind("hkcu\\", 0) == 0;
+}
 
-    // HKCR is a merged view. Writes to HKCR usually redirect to HKLM, 
-    // but a standard user writing to HKCR redirects to HKCU.
-    static bool IsHKCR(const std::string& path) {
-        return path.find("HKCR\\") == 0 || path.find("hkcr\\") == 0;
-    }
+bool RegistryUtils::IsHKLM(const std::string& path) {
+    return StringUtils::ToLower(path).rfind("hklm\\", 0) == 0;
+}
 
-};
+// HKCR is a merged view. Writes to HKCR usually redirect to HKLM,
+// but a standard user writing to HKCR redirects to HKCU.
+bool RegistryUtils::IsHKCR(const std::string& path) {
+    return StringUtils::ToLower(path).rfind("hkcr\\", 0) == 0;
+}

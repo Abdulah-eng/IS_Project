@@ -1,12 +1,11 @@
-#include "Event.h"
+#include "LogParser.h"
+
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <vector>
 
-class LogParser {
-public:
-    static std::vector<ProcmonEvent> ParseCSV(const std::string& filePath) {
+std::vector<ProcmonEvent> LogParser::ParseCSV(const std::string& filePath) {
         std::vector<ProcmonEvent> events;
         std::ifstream file(filePath);
         
@@ -36,11 +35,10 @@ public:
             }
         }
         return events;
-    }
+}
 
-private:
-    // Properly parses a CSV line, ignoring commas inside double quotes
-    static std::vector<std::string> ParseCSVLine(const std::string& line) {
+// Properly parses a CSV line, ignoring commas inside double quotes
+std::vector<std::string> LogParser::ParseCSVLine(const std::string& line) {
         std::vector<std::string> tokens;
         std::string currentToken = "";
         bool inQuotes = false;
@@ -59,8 +57,7 @@ private:
         }
         tokens.push_back(currentToken); // Push the final column (Detail)
         return tokens;
-    }
-};
+}
 
 // A. ParseCSVLine (The Character-by-Character Parser)
 // Standard C++ stream splits (std::getline(stream, token, ',')) fail on Procmon CSVs because Procmon fields often contain commas within quotes—such as the Detail column:
