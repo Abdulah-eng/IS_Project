@@ -1,16 +1,17 @@
 #include "DetectorEngine.h"
 #include "InprocServerDetector.h"
 
-#include <memory>
-#include <utility>
-#include <vector>
-
 // Polymorphism: By storing pointers to the base class IDetector, this vector can hold any detector you write in the future (InprocServerDetector, LocalServerDetector, AppIdDetector, etc.).
+
 // std::unique_ptr: This handles memory management automatically. You don't need to write custom destructors or manual delete calls—when the DetectorEngine is destroyed, all registered detectors are safely deleted from RAM.
+
 //std::move: Since std::unique_ptr cannot be copied (it enforces single ownership), std::move transfers ownership of the detector into the detectors vector.
+
 //Modular Growth: When you build other Techniques (LocalServerDetector), you simply add RegisterDetector(std::make_unique<LocalServerDetector>()); inside the constructor without changing any other logic in the file.
 
+
 DetectorEngine::DetectorEngine() {
+    // Register default detectors here
     RegisterDetector(std::make_unique<InprocServerDetector>());
 }
 

@@ -1,8 +1,11 @@
 #pragma once
-
 #include "IDetector.h"
-#include "registryUtils.h"
+#include "RegistryUtils.h"
 #include "StringUtils.h"
+#include "../include/Event.h"
+#include "../include/IDetector.h"
+#include <vector>
+#include <string>
 
 class InprocServerDetector : public IDetector {
 public:

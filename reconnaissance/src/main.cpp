@@ -1,15 +1,12 @@
-#include <fstream>
 #include <iostream>
-#include <string>
-#include <vector>
-
+#include <fstream>
 #include "LogParser.h"
 #include "DetectorEngine.h"
 
 namespace {
 std::string EscapeCSV(const std::string& value) {
     std::string escaped = "\"";
-    for (const char character : value) {
+    for (char character : value) {
         if (character == '"') {
             escaped += "\"\"";
         } else {
@@ -19,15 +16,16 @@ std::string EscapeCSV(const std::string& value) {
     escaped += '"';
     return escaped;
 }
-} // namespace
+}
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
-        std::cout << "Usage: com_hijack_detector <path_to_procmon_csv>" << std::endl;
+        std::cout << "Usage: com_hijack_detector <path_to_procmon_csv> [output_csv]" << std::endl;
         return 1;
     }
 
     std::string csvPath = argv[1];
+    std::string outputPath = argc >= 3 ? argv[2] : "candidate.csv";
     std::cout << "[*] Parsing log file: " << csvPath << std::endl;
 
     // 1. Parse Procmon CSV
@@ -40,24 +38,23 @@ int main(int argc, char* argv[]) {
     std::vector<DetectionResult> detections = engine.Analyze(events);
 
     // 3. Write detections to CSV
-    const std::string outputPath = "candidate.csv";
-    std::ofstream output(outputPath);
-    if (!output.is_open()) {
-        std::cerr << "Failed to create output file: " << outputPath << std::endl;
+    std::ofstream outputFile(outputPath);
+    if (!outputFile.is_open()) {
+        std::cerr << "[!] Failed to open output file: " << outputPath << std::endl;
         return 1;
     }
 
-    output << "Status,Rule,Process,PID,Path,Description\n";
+    outputFile << "Status,Rule,Process,PID,Path,Description\n";
     for (const auto& detection : detections) {
-        output << EscapeCSV(detection.isHijackable ? "HIJACKABLE" : "NOT HIJACKABLE") << ','
-               << EscapeCSV(detection.ruleName) << ','
-               << EscapeCSV(detection.triggerEvent.processName) << ','
-               << detection.triggerEvent.pid << ','
-               << EscapeCSV(detection.triggerEvent.path) << ','
-               << EscapeCSV(detection.description) << '\n';
+        outputFile << EscapeCSV("HIJACKABLE") << ','
+                   << EscapeCSV(detection.ruleName) << ','
+                   << EscapeCSV(detection.triggerEvent.processName) << ','
+                   << detection.triggerEvent.pid << ','
+                   << EscapeCSV(detection.triggerEvent.path) << ','
+                   << EscapeCSV(detection.description) << '\n';
     }
 
-    std::cout << "[*] Wrote " << detections.size()
-              << " detection(s) to " << outputPath << std::endl;
+    std::cout << "[*] Total hijackable paths detected: " << detections.size() << std::endl;
+    std::cout << "[*] Results written to: " << outputPath << std::endl;
     return 0;
 }

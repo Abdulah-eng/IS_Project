@@ -1,62 +1,61 @@
 #include "LogParser.h"
-
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <vector>
 
 std::vector<ProcmonEvent> LogParser::ParseCSV(const std::string& filePath) {
-        std::vector<ProcmonEvent> events;
-        std::ifstream file(filePath);
-        
-        if (!file.is_open()) {
-            std::cerr << "Failed to open log file: " << filePath << std::endl;
-            return events;
-        }
-
-        std::string line;
-        // Skip header line
-        std::getline(file, line);
-
-        while (std::getline(file, line)) {
-            std::vector<std::string> tokens = ParseCSVLine(line);
-            
-            // Procmon CSV format: "Time","Process","PID","Operation","Path","Result","Detail"
-            if (tokens.size() >= 7) {
-                ProcmonEvent ev;
-                ev.timeOfDay   = tokens[0];
-                ev.processName = tokens[1];
-                ev.pid         = std::stoi(tokens[2].empty() ? "0" : tokens[2]);
-                ev.operation   = tokens[3];
-                ev.path        = tokens[4];
-                ev.result      = tokens[5];
-                ev.detail      = tokens[6];
-                events.push_back(ev);
-            }
-        }
+    std::vector<ProcmonEvent> events;
+    std::ifstream file(filePath);
+    
+    if (!file.is_open()) {
+        std::cerr << "Failed to open log file: " << filePath << std::endl;
         return events;
+    }
+
+    std::string line;
+    // Skip header line
+    std::getline(file, line);
+
+    while (std::getline(file, line)) {
+        std::vector<std::string> tokens = ParseCSVLine(line);
+        
+        // Procmon CSV format: "Time","Process","PID","Operation","Path","Result","Detail"
+        if (tokens.size() >= 7) {
+            ProcmonEvent ev;
+            ev.timeOfDay   = tokens[0];
+            ev.processName = tokens[1];
+            ev.pid         = std::stoi(tokens[2].empty() ? "0" : tokens[2]);
+            ev.operation   = tokens[3];
+            ev.path        = tokens[4];
+            ev.result      = tokens[5];
+            ev.detail      = tokens[6];
+            events.push_back(ev);
+        }
+    }
+    return events;
 }
 
 // Properly parses a CSV line, ignoring commas inside double quotes
 std::vector<std::string> LogParser::ParseCSVLine(const std::string& line) {
-        std::vector<std::string> tokens;
-        std::string currentToken = "";
-        bool inQuotes = false;
+    std::vector<std::string> tokens;
+    std::string currentToken = "";
+    bool inQuotes = false;
 
-        for (size_t i = 0; i < line.length(); ++i) {
-            char c = line[i];
-            
-            if (c == '\"') {
-                inQuotes = !inQuotes; // Toggle state
-            } else if (c == ',' && !inQuotes) {
-                tokens.push_back(currentToken);
-                currentToken = "";
-            } else {
-                currentToken += c;
-            }
+    for (size_t i = 0; i < line.length(); ++i) {
+        char c = line[i];
+        
+        if (c == '\"') {
+            inQuotes = !inQuotes; // Toggle state
+        } else if (c == ',' && !inQuotes) {
+            tokens.push_back(currentToken);
+            currentToken = "";
+        } else {
+            currentToken += c;
         }
-        tokens.push_back(currentToken); // Push the final column (Detail)
-        return tokens;
+    }
+    tokens.push_back(currentToken); // Push the final column (Detail)
+    return tokens;
 }
 
 // A. ParseCSVLine (The Character-by-Character Parser)

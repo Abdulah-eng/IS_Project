@@ -1,10 +1,13 @@
 #pragma once
-
-#include "DetectionResult.h"
-#include "ProcmonEvent.h"
-
+#include "Event.h"
 #include <string>
 #include <vector>
+
+struct DetectionResult {
+    std::string ruleName;
+    std::string description;
+    ProcmonEvent triggerEvent;
+};
 
 class IDetector {
 public:
