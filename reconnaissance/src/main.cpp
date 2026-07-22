@@ -44,14 +44,15 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    outputFile << "Status,Rule,Process,PID,Path,Description\n";
+    outputFile << "RuleName,Process,PID,Path,Operation,Result,Detail,Description\n";
     for (const auto& detection : detections) {
-        outputFile << EscapeCSV("HIJACKABLE") << ','
-                   << EscapeCSV(detection.ruleName) << ','
+        outputFile<< EscapeCSV(detection.ruleName) << ','
                    << EscapeCSV(detection.triggerEvent.processName) << ','
                    << detection.triggerEvent.pid << ','
                    << EscapeCSV(detection.triggerEvent.path) << ','
-                   << EscapeCSV(detection.description) << '\n';
+                   << EscapeCSV(detection.triggerEvent.operation) << ','
+                   << EscapeCSV(detection.triggerEvent.result) << ','
+                   << EscapeCSV(detection.triggerEvent.detail) << '\n';
     }
 
     std::cout << "[*] Total hijackable paths detected: " << detections.size() << std::endl;

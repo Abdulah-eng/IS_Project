@@ -7,9 +7,6 @@
 #include <string>
 #include <InprocServerDetector.h>
 
-std::string InprocServerDetector::GetName() const {
-    return "InprocServerDetector";
-}
 
 void InprocServerDetector::ProcessEvent(const ProcmonEvent& event, std::vector<DetectionResult>& results) {
     std::string normPath = RegistryUtils::NormalizePath(event.path);
@@ -30,8 +27,7 @@ void InprocServerDetector::ProcessEvent(const ProcmonEvent& event, std::vector<D
     // A process is writing/creating an InprocServer32 registration in HKCU
     if (event.operation == "RegSetValue" || event.operation == "RegCreateKey") {
         DetectionResult result;
-        result.ruleName = GetName();
-        result.description = "Active Hijack / Modification: HKCU InprocServer32 key created or updated for CLSID " + clsid;
+        result.ruleName = "InprocServerDetector: Creation or Modification";
         result.triggerEvent = event;
         results.push_back(result);
         return;
@@ -42,8 +38,7 @@ void InprocServerDetector::ProcessEvent(const ProcmonEvent& event, std::vector<D
     if ((event.operation == "RegQueryValue" || event.operation == "RegOpenKey") && 
         event.result == "SUCCESS") {
         DetectionResult result;
-        result.ruleName = GetName();
-        result.description = "Active Hijack Path: Process queried an existing HKCU InprocServer32 DLL for CLSID " + clsid;
+        result.ruleName = "InprocServerDetector: Successful Execution Query";
         result.triggerEvent = event;
         results.push_back(result);
         return;
@@ -54,8 +49,7 @@ void InprocServerDetector::ProcessEvent(const ProcmonEvent& event, std::vector<D
     if ((event.operation == "RegQueryValue" || event.operation == "RegOpenKey") && 
         event.result == "NAME NOT FOUND") {
         DetectionResult result;
-        result.ruleName = GetName();
-        result.description = "Hijackable Candidate Path: Missing HKCU InprocServer32 entry queried for CLSID " + clsid;
+        result.ruleName = "InprocServerDetector: Hijackable Candidate Path (NAME NOT FOUND)";
         result.triggerEvent = event;
         results.push_back(result);
         return;

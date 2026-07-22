@@ -1,5 +1,8 @@
 #include "DetectorEngine.h"
 #include "InprocServerDetector.h"
+#include "WritablePathDetector.h"
+#include <chrono>
+#include <iostream>
 
 // Polymorphism: By storing pointers to the base class IDetector, this vector can hold any detector you write in the future (InprocServerDetector, LocalServerDetector, AppIdDetector, etc.).
 
@@ -12,7 +15,10 @@
 
 DetectorEngine::DetectorEngine() {
     // Register default detectors here
-    RegisterDetector(std::make_unique<InprocServerDetector>());
+    // RegisterDetector(std::make_unique<InprocServerDetector>());
+
+    // 2. File-system permission / Writable path detector
+    RegisterDetector(std::make_unique<WritablePathDetector>());
 }
 
 void DetectorEngine::RegisterDetector(std::unique_ptr<IDetector> detector) {
@@ -22,8 +28,11 @@ void DetectorEngine::RegisterDetector(std::unique_ptr<IDetector> detector) {
 // Analyzes parsed Procmon log events and returns flagged results
 std::vector<DetectionResult> DetectorEngine::Analyze(const std::vector<ProcmonEvent>& events) {
     std::vector<DetectionResult> detectedResults;
+    const auto startedAt = std::chrono::steady_clock::now();
+    const size_t progressInterval = 100000;
 
-    for (const auto& event : events) {
+    for (size_t index = 0; index < events.size(); ++index) {
+        const auto& event = events[index];
         // Pass event through registered detectors
 
         // It passes the exact same ProcmonEvent to every detector currently in the detectors vector.
@@ -31,6 +40,16 @@ std::vector<DetectionResult> DetectorEngine::Analyze(const std::vector<ProcmonEv
         // If a detector finds a match, it appends a DetectionResult directly into detectedResults.
         for (const auto& detector : detectors) {
             detector->ProcessEvent(event, detectedResults);
+        }
+
+        if ((index + 1) % progressInterval == 0 || index + 1 == events.size()) {
+            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::steady_clock::now() - startedAt
+            ).count();
+
+            std::cout << "[*] Analyzed " << (index + 1) << "/" << events.size()
+                      << " events, detections=" << detectedResults.size()
+                      << ", elapsed=" << elapsed << "s" << std::endl;
         }
     }
 

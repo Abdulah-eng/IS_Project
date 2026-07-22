@@ -1,0 +1,11 @@
+cd C:\Users\abdul\Downloads\projects\Auto-COM\reconnaissance
+g++ -std=c++17 -Iinclude -Isrc\core -Isrc\detectors -Isrc\utils `
+  src\main.cpp src\core\LogParser.cpp src\core\DetectorEngine.cpp `
+  src\detectors\InprocServerDetector.cpp src\detectors\WritablePathDetector.cpp `
+  src\utils\StringUtils.cpp src\utils\registryUtils.cpp src\utils\PathUtils.cpp `
+  -ladvapi32 -o com_hijack_detector.exe
+
+
+Then run it against the existing CSV:
+
+.\com_hijack_detector.exe "..\Logfile.CSV"
