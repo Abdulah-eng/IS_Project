@@ -1,6 +1,7 @@
 #include <string>
 #include <algorithm>
 #include <regex>
+#include <cctype>
 #include "StringUtils.h"
 
 // Converts a string to lowercase for case-insensitive comparisons
@@ -69,4 +70,44 @@ std::string StringUtils::ExtractCLSID(const std::string& path) {
         return match.str(0); // Returns the matched {CLSID}
     }
     return "";
+}
+
+// Checks if a command line path is unquoted and contains spaces
+bool StringUtils::IsUnquotedWithSpaces(const std::string& cmdLine) {
+    if (cmdLine.empty()) return false;
+    
+    std::string trimmed = cmdLine;
+    // Trim leading spaces
+    trimmed.erase(0, trimmed.find_first_not_of(" \t\r\n"));
+
+    // If it starts with a quote, it's properly quoted
+    if (trimmed.front() == '"') {
+        return false;
+    }
+
+    // Check if there are spaces in the path prior to arguments or .exe extension
+    size_t exePos = StringUtils::ToLower(trimmed).find(".exe");
+    if (exePos != std::string::npos) {
+        std::string pathPart = trimmed.substr(0, exePos + 4);
+        return pathPart.find(' ') != std::string::npos;
+    }
+
+    return trimmed.find(' ') != std::string::npos;
+}
+
+// Checks if a path is relative (doesn't start with drive letter C:\ or UNC \\)
+bool StringUtils::IsRelativePath(const std::string& path) {
+    if (path.empty()) return false;
+    
+    std::string trimmed = path;
+    trimmed.erase(0, trimmed.find_first_not_of("\" \t\r\n"));
+
+    if (trimmed.length() >= 3 && std::isalpha(trimmed[0]) && trimmed[1] == ':' && (trimmed[2] == '\\' || trimmed[2] == '/')) {
+        return false; // Absolute drive path (e.g., C:\)
+    }
+    if (trimmed.length() >= 2 && trimmed[0] == '\\' && trimmed[1] == '\\') {
+        return false; // Network UNC path (e.g., \\server\share)
+    }
+
+    return true;
 }

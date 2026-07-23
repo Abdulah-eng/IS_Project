@@ -14,5 +14,9 @@ public:
     
     // Evaluates an event and appends results if a hijack condition is met
     virtual void ProcessEvent(const ProcmonEvent& event, std::vector<DetectionResult>& results) = 0;
+
+    virtual std::string GetName() const {
+        return "IDetector";
+    }
     
 };

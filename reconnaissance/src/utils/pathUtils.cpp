@@ -7,7 +7,9 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <filesystem>
 
+// this function is already present in stringUtils.cpp as well
 std::string PathUtils::ExtractPathFromDetail(const std::string& detail) {
     // Match "Data: <path>"
     size_t dataPos = detail.find("Data: ");
@@ -23,212 +25,129 @@ std::string PathUtils::ExtractPathFromDetail(const std::string& detail) {
     return "";
 }
 
-bool PathUtils::IsUserWritableDirectory(const std::string& rawFilePath) {
-    static std::unordered_map<std::string, bool> writableCache;
-
-    auto cachedResult = writableCache.find(rawFilePath);
-    if (cachedResult != writableCache.end()) {
-        return cachedResult->second;
+namespace {
+std::wstring ToWideString(const std::string& value) {
+    if (value.empty()) {
+        return L"";
     }
 
-    DWORD expandedSize = ExpandEnvironmentStringsA(
-        rawFilePath.c_str(),
-        nullptr,
-        0
-    );
+    int size = MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, nullptr, 0);
+    if (size == 0) {
+        size = MultiByteToWideChar(CP_ACP, 0, value.c_str(), -1, nullptr, 0);
+        if (size == 0) {
+            return L"";
+        }
 
-    if (expandedSize == 0) {
-        // Failed to expand environment variables.
-        writableCache[rawFilePath] = false;
+        std::wstring wideValue(size - 1, L'\0');
+        MultiByteToWideChar(CP_ACP, 0, value.c_str(), -1, wideValue.data(), size);
+        return wideValue;
+    }
+
+    std::wstring wideValue(size - 1, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, value.c_str(), -1, wideValue.data(), size);
+    return wideValue;
+}
+
+std::wstring GetDirectoryPath(const std::wstring& rawPath) {
+    std::wstring path = rawPath;
+
+    while (!path.empty() && (path.front() == L'"' || path.front() == L' ' || path.front() == L'\t')) {
+        path.erase(path.begin());
+    }
+
+    size_t quotePos = path.find(L'"');
+    if (quotePos != std::wstring::npos) {
+        path = path.substr(0, quotePos);
+    }
+
+    std::filesystem::path filesystemPath(path);
+    if (std::filesystem::is_directory(filesystemPath)) {
+        return filesystemPath.wstring();
+    }
+
+    return filesystemPath.parent_path().wstring();
+}
+}
+
+bool PathUtils::CheckDirectoryAccess(const std::wstring& rawFilePath, DWORD desiredAccess) {
+    // 1. Expand environment variables (e.g., %LOCALAPPDATA%\Temp)
+    std::wstring directoryPath = GetDirectoryPath(rawFilePath);
+    if (directoryPath.empty()) {
         return false;
     }
 
-    std::vector<char> expandedPath(expandedSize);
+    DWORD expandedSize = ExpandEnvironmentStringsW(directoryPath.c_str(), nullptr, 0);
+    if (expandedSize == 0) return false;
 
-    // Expand the environment variables into the dynamically sized buffer.
-    if (ExpandEnvironmentStringsA(
-            rawFilePath.c_str(),
-            expandedPath.data(),
-            expandedSize
-        ) == 0) {
-        writableCache[rawFilePath] = false;
+    std::wstring expandedPath(expandedSize, L'\0');
+    if (ExpandEnvironmentStringsW(directoryPath.c_str(), &expandedPath[0], expandedSize) == 0) {
+        return false;
+    }
+    
+    // Resize to strip trailing null character allocated by standard sizing
+    expandedPath.resize(expandedSize - 1);
+
+    // 2. Validate path exists and is indeed a directory
+    std::filesystem::path p(expandedPath);
+    if (!std::filesystem::exists(p) || !std::filesystem::is_directory(p)) {
         return false;
     }
 
-    DWORD fullPathSize = GetFullPathNameA(
-        expandedPath.data(),
-        0,
+    // 3. Ask Windows if the current user process has the requested rights
+    HANDLE hDir = CreateFileW(
+        p.c_str(),
+        desiredAccess,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_BACKUP_SEMANTICS, // Mandatory flag required to open directories
         nullptr
     );
 
-    if (fullPathSize == 0) {
-        writableCache[rawFilePath] = false;
-        return false;
+    if (hDir == INVALID_HANDLE_VALUE) {
+        return false; // ERROR_ACCESS_DENIED or insufficient rights
     }
 
-    // Allocate enough space for the complete path.
-    std::vector<char> fullPath(fullPathSize + 1);
+    // Access granted! Safely close the handle.
+    CloseHandle(hDir);
+    return true;
+}
 
-    DWORD actualPathLength = GetFullPathNameA(
-        expandedPath.data(),
-        static_cast<DWORD>(fullPath.size()),
-        fullPath.data(),
-        nullptr
-    );
+// Specialized Access Check Functions
 
-    if (actualPathLength == 0) {
-        writableCache[rawFilePath] = false;
-        return false;
-    }
+/**
+ * Checks if the current user can create new files or subfolders inside the target directory.
+ */
+bool PathUtils::IsUserWritableDirectory(const std::string& path) {
+    return CheckDirectoryAccess(ToWideString(path), FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY);
+}
 
-    // Extract directory portion
-    std::string dirPath(fullPath.data());
-    size_t lastSlash = dirPath.find_last_of("\\/");
+/**
+ * Checks if the current user can delete files or subfolders inside this directory.
+ * Note: Uses FILE_DELETE_CHILD, which is specific to directories in Windows.
+ */
+bool PathUtils::CanUserDeleteInDirectory(const std::string& path) {
+    return CheckDirectoryAccess(ToWideString(path), FILE_DELETE_CHILD);
+}
 
-    if (lastSlash == std::string::npos) {
-        writableCache[rawFilePath] = false;
-        return false; // no directory component
-    }
+/**
+ * Checks if the current user can delete the directory ITSELF.
+ */
+bool PathUtils::CanUserDeleteDirectoryItself(const std::string& path) {
+    return CheckDirectoryAccess(ToWideString(path), DELETE);
+}
 
-    dirPath = dirPath.substr(0, lastSlash);
+/**
+ * Checks if the current user can traverse through the directory path and 
+ * execute binary files contained within it.
+ */
+bool PathUtils::IsUserExecutableDirectory(const std::string& path) {
+    return CheckDirectoryAccess(ToWideString(path), FILE_TRAVERSE);
+}
 
-    DWORD attrs = GetFileAttributesA(dirPath.c_str());
-
-    if (attrs == INVALID_FILE_ATTRIBUTES ||
-        !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-
-    PACL pDacl = nullptr;
-    PSECURITY_DESCRIPTOR pSD = nullptr;
-
-    DWORD result = GetNamedSecurityInfoA(
-        dirPath.c_str(),
-        SE_FILE_OBJECT,
-        DACL_SECURITY_INFORMATION,
-        nullptr,
-        nullptr,
-        &pDacl,
-        nullptr,
-        &pSD
-    );
-
-    if (result != ERROR_SUCCESS) {
-        if (pSD) {
-            LocalFree(pSD);
-        }
-
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-    if (pDacl == nullptr) {
-        if (pSD) {
-            LocalFree(pSD);
-        }
-
-        // If no DACL, the object is unprotected -> full access for everyone
-        writableCache[rawFilePath] = true;
-        return true; // true because the DACL imposes no access restrictions
-    }
-
-
-    HANDLE hToken = nullptr;
-
-    if (!OpenProcessToken(
-            GetCurrentProcess(),
-            TOKEN_QUERY,
-            &hToken
-        )) {
-
-        LocalFree(pSD);
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-    std::unique_ptr<void, decltype(&CloseHandle)> tokenHandle(
-        hToken,
-        &CloseHandle
-    );
-
-    DWORD tokenUserSize = 0;
-
-    GetTokenInformation(
-        hToken,
-        TokenUser,
-        nullptr,
-        0,
-        &tokenUserSize
-    );
-
-    if (tokenUserSize == 0) {
-        LocalFree(pSD);
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-    std::vector<BYTE> tokenUserBuffer(tokenUserSize);
-
-    TOKEN_USER* pTokenUser =
-        reinterpret_cast<TOKEN_USER*>(tokenUserBuffer.data());
-
-    // Retrieve the actual TOKEN_USER information.
-    if (!GetTokenInformation(
-            hToken,
-            TokenUser,
-            pTokenUser,
-            tokenUserSize,
-            &tokenUserSize
-        )) {
-
-        LocalFree(pSD);
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-    // Validate that the SID obtained from the token is valid
-    // before using it in the security APIs.
-    if (pTokenUser->User.Sid == nullptr ||
-        !IsValidSid(pTokenUser->User.Sid)) {
-
-        LocalFree(pSD);
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-
-    TRUSTEEW trustee = {};
-
-    trustee.TrusteeForm = TRUSTEE_IS_SID;
-    trustee.TrusteeType = TRUSTEE_IS_USER;
-
-    trustee.ptstrName =
-        reinterpret_cast<LPWSTR>(pTokenUser->User.Sid);
-
-    ACCESS_MASK accessMask = 0;
-
-    if (GetEffectiveRightsFromAclW(
-            pDacl,
-            &trustee,
-            &accessMask
-        ) != ERROR_SUCCESS) {
-
-        LocalFree(pSD);
-        writableCache[rawFilePath] = false;
-        return false;
-    }
-
-    // The security descriptor is no longer needed after the
-    // effective access rights have been calculated.
-    LocalFree(pSD);
-
-    const ACCESS_MASK neededRights =
-        FILE_ADD_FILE | FILE_DELETE_CHILD;
-
-    bool isWritable = (accessMask & neededRights) == neededRights;
-    writableCache[rawFilePath] = isWritable;
-    return isWritable;
+/**
+ * Checks if the current user can list files/subdirectories inside the target directory.
+ */
+bool PathUtils::IsUserReadableDirectory(const std::string& path) {
+    return CheckDirectoryAccess(ToWideString(path), FILE_LIST_DIRECTORY);
 }
