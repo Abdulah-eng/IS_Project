@@ -1,3 +1,8 @@
-# Procmon / reconnaissance logs (large)
-reconnaissance/Logfile.CSV
-**/Logfile.CSV
+*
+!.gitignore
+!*.py
+!*.cpp
+!*.h
+!*.txt
+!*.rc
+!*/

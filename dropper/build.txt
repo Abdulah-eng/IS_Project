@@ -8,6 +8,6 @@ cl.exe main.cpp resources.res /EHsc /link /OUT:PackagedApp.exe
 Using MinGW / g++
 If you are using g++, you use windres to compile the resource file into an object file that g++ can understand:
 
-cd c:\Users\abdul\Downloads\projects\com_hijacking\dropper
+cd c:\Users\abdul\Downloads\projects\AUTO-COM\dropper
 windres resources.rc -O coff -o resources.o
 g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static

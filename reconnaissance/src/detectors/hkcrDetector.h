@@ -1,0 +1,13 @@
+#pragma once
+#include "IDetector.h"
+#include "RegistryUtils.h"
+#include "StringUtils.h"
+#include "../include/Event.h"
+#include "../include/IDetector.h"
+#include <vector>
+#include <string>
+
+class hkcrDetector : public IDetector {
+public:
+    void ProcessEvent(const ProcmonEvent& event, std::vector<DetectionResult>& results) override;
+};

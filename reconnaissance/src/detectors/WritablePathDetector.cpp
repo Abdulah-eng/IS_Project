@@ -9,7 +9,11 @@ void WritablePathDetector::ProcessEvent(const ProcmonEvent& event, std::vector<D
         return;
     }
 
-    if (!StringUtils::ContainsIgnoreCase(event.path, "\\inprocserver32")) {
+
+    bool isServerKey = StringUtils::ContainsIgnoreCase(event.path, "\\inprocserver32") ||
+                       StringUtils::ContainsIgnoreCase(event.path, "\\localserver32");
+
+    if (!isServerKey) {
         return;
     }
 
@@ -21,9 +25,6 @@ void WritablePathDetector::ProcessEvent(const ProcmonEvent& event, std::vector<D
 
     // Check if the binary path points to a user-writable directory
     if (PathUtils::IsUserWritableDirectory(targetBinaryPath)) {
-        std::string normPath = RegistryUtils::NormalizePath(event.path);
-        std::string clsid = StringUtils::ExtractCLSID(event.path);
-        std::string hive = RegistryUtils::IsHKLM(normPath) ? "HKLM" : "HKCU";
 
         DetectionResult result;
         result.ruleName = "WritablePathDetector";

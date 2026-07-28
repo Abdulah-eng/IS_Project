@@ -3,10 +3,10 @@
 #include "resource.h"
 
 // Change this to match the exact name your proxy DLL needs to have
-const char* TARGET_DLL_NAME = "oleaut32.dll";
+const char* TARGET_DLL_NAME = "LogonController.dll";
 
 // Hard‑coded CLSID – change to your own GUID
-const char* CLSID_GUID = "{00020424-0000-0000-C000-000000000046}";
+const char* CLSID_GUID = "{0bdc6fc7-83e3-46a4-bfa0-1bc14dbf8b38}";
 
 // ------------------------------------------------------------
 // 1. Drop the embedded DLL to the current directory

@@ -2,6 +2,7 @@
 #include "InprocServerDetector.h"
 #include "WritablePathDetector.h"
 #include "LocalServerDetector.h"
+#include "hkcrDetector.h"
 #include <chrono>
 #include <iostream>
 
@@ -17,13 +18,15 @@
 DetectorEngine::DetectorEngine() {
     // Register default detectors here
 
-    //RegisterDetector(std::make_unique<InprocServerDetector>());
+    RegisterDetector(std::make_unique<InprocServerDetector>());
 
     // 2. File-system permission / Writable path detector
-    RegisterDetector(std::make_unique<WritablePathDetector>());
+    // RegisterDetector(std::make_unique<WritablePathDetector>());
 
     // 1. InprocServer32 hijack detector
     //RegisterDetector(std::make_unique<LocalServerDetector>());
+
+    //RegisterDetector(std::make_unique<hkcrDetector>());
 }
 
 void DetectorEngine::RegisterDetector(std::unique_ptr<IDetector> detector) {

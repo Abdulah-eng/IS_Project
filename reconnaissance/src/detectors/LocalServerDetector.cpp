@@ -64,13 +64,5 @@ void LocalServerDetector::ProcessEvent(const ProcmonEvent& event, std::vector<De
             result.triggerEvent = event;
             results.push_back(result);
         }
-
-        // B3: Executable Points to User-Controlled / Writable Directory
-        if (PathUtils::IsUserWritableDirectory(dataValue)) {
-            DetectionResult result;
-            result.ruleName = "LocalServerDetector: Writable Executable Path";
-            result.triggerEvent = event;
-            results.push_back(result);
-        }
     }
 };
