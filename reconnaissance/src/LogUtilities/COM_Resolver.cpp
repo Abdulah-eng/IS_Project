@@ -1,7 +1,7 @@
 // use this command to compile
-// g++ -std=c++17 -Ireconnaissance/src -Ireconnaissance/src/utils -Ireconnaissance/src/core -Ireconnaissance/src/LogUtilities reconnaissance/src/LogUtilities/DllResolver.cpp reconnaissance/src/utils/StringUtils.cpp reconnaissance/src/utils/pathUtils.cpp reconnaissance/src/utils/registryUtils.cpp reconnaissance/src/core/LogParser.cpp -o .\build\DllResolver.exe
+// g++ -std=c++17 -Ireconnaissance/src -Ireconnaissance/src/utils -Ireconnaissance/src/core -Ireconnaissance/src/LogUtilities reconnaissance/src/LogUtilities/COM_Resolver.cpp reconnaissance/src/utils/StringUtils.cpp reconnaissance/src/utils/pathUtils.cpp reconnaissance/src/utils/registryUtils.cpp reconnaissance/src/core/LogParser.cpp -o .\build\COM_Resolver.exe
 
-// .\build\DllResolver.exe "HKCU\Software\Classes\CLSID\{660b90c8-73a9-4b58-8cae-355b7f55341b}\InProcServer32" "C:\Users\abdul\Downloads\projects\Auto-COM\reconnaissance\data\VM_Bootlog\Logfile.CSV"
+// .\build\COM_Resolver.exe "HKCU\Software\Classes\CLSID\{F83E1FE0-BE37-4462-A7E9-EC05D25A9BD4}\LocalServer32" "C:\Users\abdul\Downloads\projects\Auto-COM\reconnaissance\data\VM_Bootlog\Logfile.CSV"
 
 #include <iostream>
 #include <fstream>
@@ -61,18 +61,18 @@ int main(int argc, char* argv[]) {
             // Check: HKLM or HKCR hive + Target CLSID + InprocServer32 subkey
             bool isFallbackHive = (RegistryUtils::IsHKLM(normPath) || RegistryUtils::IsHKCR(normPath));
             bool isTargetClsid  = (normPath.find(lowerClsid) != std::string::npos);
-            bool isInprocServer = (normPath.find("\\inprocserver32") != std::string::npos || normPath.find("\\localserver32") != std::string::npos);
+            // bool isInprocServer = (normPath.find("\\inprocserver32") != std::string::npos || normPath.find("\\localserver32") != std::string::npos);
+            bool isInproc = normPath.find("\\inprocserver32") != std::string::npos;
+            bool isLocal  = normPath.find("\\localserver32") != std::string::npos;
 
-            if (isFallbackHive && isTargetClsid && isInprocServer) {
-                std::string dllPath = PathUtils::ExtractPathFromDetail(ev.detail);
-                if (!dllPath.empty()) {
-                    std::cout << "\n[+] FALLBACK RESOLUTION FOUND:\n";
-                    std::cout << "    Process  : " << ev.processName << " (PID: " << ev.pid << ")\n";
-                    std::cout << "    Hive/Key : " << ev.path << "\n";
-                    std::cout << "    DLL Path : " << dllPath << "\n";
-                    found = true;
-                    break; // Stop at first successful match
-                }
+            if (isFallbackHive && isTargetClsid && (isInproc || isLocal)) {
+                //std::string dllPath = PathUtils::ExtractPathFromDetail(ev.detail);
+                std::cout << "\n[+] FALLBACK RESOLUTION FOUND:\n";
+                std::cout << "    Process  : " << ev.processName << " (PID: " << ev.pid << ")\n";
+                std::cout << "    Hive/Key : " << ev.path << "\n";
+                std::cout << "    Details : " << ev.detail << "\n";
+                found = true;
+                break; // Stop at first successful match
             }
         }
     }

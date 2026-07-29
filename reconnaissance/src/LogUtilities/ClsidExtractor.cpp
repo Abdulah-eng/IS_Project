@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
     std::string outputFilePath = targetClsid + ".csv";
 
     // std::ifstream inFile creates an input file stream object in C++ used for reading data from files.
-    std::ifstream inFile(inputFilePath);
+    std::ifstream inFile(inputFilePath, std::ios::binary);
     if (!inFile.is_open()) {
         std::cerr << "[!] Error: Could not open input file: " << inputFilePath << std::endl;
         return 1;

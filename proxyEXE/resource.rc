@@ -1,0 +1,2 @@
+#include "resource.h"
+IDR_EMBEDDED_PROXY  RCDATA  "payload.exe"

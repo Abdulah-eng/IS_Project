@@ -1,0 +1,8 @@
+cl.exe /nologo /DUNICODE /D_UNICODE /EHsc /W3 /O2 ^
+      /Fe:DummyServer.exe DummyServer.cpp ^
+      /link /SUBSYSTEM:WINDOWS ole32.lib user32.lib
+
+
+run it as adminstrator 
+
+.\adding_registry.ps1
