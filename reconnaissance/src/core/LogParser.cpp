@@ -6,7 +6,8 @@
 
 std::vector<ProcmonEvent> LogParser::ParseCSV(const std::string& filePath) {
     std::vector<ProcmonEvent> events;
-    std::ifstream file(filePath);
+    //std::ifstream file(filePath);
+    std::ifstream file(filePath, std::ios::binary); // Open in binary mode to avoid issues with line endings
     
     if (!file.is_open()) {
         std::cerr << "Failed to open log file: " << filePath << std::endl;

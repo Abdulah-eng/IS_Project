@@ -1,0 +1,135 @@
+You have:
+
+DummyServer.exe
+
+This is the COM server process.
+
+Inside it, you have:
+
+CClassFactory
+
+This is the class factory.
+
+And the factory creates:
+
+CDummyObject
+
+This is the COM object.
+
+So:
+
+                  DummyServer.exe
+                 (COM Server EXE)
+                        │
+                        │ contains
+                        ▼
+                 CClassFactory
+                  (IClassFactory)
+                        │
+                        │ CreateInstance()
+                        ▼
+                  CDummyObject
+                  (COM Object)
+                        │
+                        ▼
+                     IUnknown
+
+The Registry resolves:
+
+CLSID → EXE
+
+The running EXE provides:
+
+CLSID → Class Factory
+
+The class factory performs:
+
+Class Factory → COM Object
+
+That is the central architecture.
+
+
+
+What happens when the client requests the object?
+
+Suppose the client calls:
+
+CoCreateInstance(
+    CLSID_Dummy,
+    nullptr,
+    CLSCTX_LOCAL_SERVER,
+    IID_IUnknown,
+    (void**)&pUnknown
+);
+
+The overall process is approximately:
+
+Step 1 — Client requests CLSID
+CLSID_Dummy
+{716F8AD7-EB70-4C02-8D0A-16209C448EC2}
+Step 2 — COM resolves the class
+
+Conceptually:
+
+CLSID_Dummy
+     │
+     ▼
+CLSID Registry Key
+     │
+     ▼
+LocalServer32
+     │
+     ▼
+DummyServer.exe
+Step 3 — COM starts the EXE if necessary
+
+Conceptually:
+
+DummyServer.exe -Embedding
+Step 4 — Server initializes COM
+CoInitializeEx(...)
+Step 5 — Server registers its factory
+CoRegisterClassObject(
+    CLSID_Dummy,
+    pFactory,
+    CLSCTX_LOCAL_SERVER,
+    ...
+);
+Step 6 — COM connects the client to the server
+
+Because the server is out-of-process, communication occurs through COM's interprocess communication mechanisms, typically involving RPC/COM marshaling.
+
+Conceptually:
+
+Client.exe
+    │
+    │ COM request
+    │
+    │ "Give me CLSID_Dummy"
+    ▼
+DummyServer.exe
+    │
+    ▼
+CClassFactory
+Step 7 — CreateInstance executes
+STDMETHODIMP CreateInstance(
+    IUnknown* pUnkOuter,
+    REFIID riid,
+    void** ppv
+)
+
+Your code displays:
+
+MessageBoxW(
+    nullptr,
+    L"Legitimate COM server: Object created!",
+    L"Dummy Server",
+    MB_OK | MB_ICONINFORMATION
+);
+
+Then:
+
+CDummyObject* pObj =
+    new (std::nothrow) CDummyObject();
+
+The actual COM object is created.

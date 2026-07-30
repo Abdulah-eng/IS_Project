@@ -83,6 +83,7 @@ public:
         return c;
     }
 
+    // CreateInstance is called by COM when a client wants an instance of the COM object. It creates a new CDummyObject and returns it to the caller.
     STDMETHODIMP CreateInstance(IUnknown* pUnkOuter, REFIID riid, void** ppv) override
     {
         if (pUnkOuter) return CLASS_E_NOAGGREGATION;
@@ -121,6 +122,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     }
 
     // Initialise COM (multi‑threaded to allow concurrent clients)
+
+    // This initializes COM for the server's main thread. You can think of it as telling Windows: This process is going to participate in COM operations.
     HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (FAILED(hr))
     {
@@ -129,6 +132,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     }
 
     // Create and register the class factory
+
+    // The class factory's job is essentially: If a client wants an instance of my COM class, I know how to create one.
     CClassFactory* pFactory = new (std::nothrow) CClassFactory();
     if (!pFactory)
     {
@@ -136,12 +141,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
         return 2;
     }
 
+    // CoRegisterClassObject connects the CLSID to the factory
+
+    // CoRegisterClassObject(...): tells the running COM infrastructure: "The process that is currently running is ready to handle requests for this CLSID."
     DWORD dwCookie = 0;
     hr = CoRegisterClassObject(
+        // The CLSID that clients will request. This is the identifier for our COM class.
         CLSID_Dummy,
+        // The factory that knows how to create instances of our COM class.
         static_cast<IClassFactory*>(pFactory),
+        // We are a local server (out-of-process), so we specify CLSCTX_LOCAL_SERVER.
         CLSCTX_LOCAL_SERVER,
+        // REGCLS_MULTIPLEUSE means that multiple clients can use the same factory instance.
         REGCLS_MULTIPLEUSE,
+        // This will receive a "cookie" that we can use later to revoke the registration.
         &dwCookie
     );
     if (FAILED(hr))
@@ -153,6 +166,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
     }
 
     // Message pump – keeps the server alive
+    // without this, the server would exit immediately after registering the class factory. That would make it impossible for clients to use the COM server.
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0))
     {

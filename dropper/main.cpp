@@ -3,10 +3,10 @@
 #include "resource.h"
 
 // Change this to match the exact name your proxy DLL needs to have
-const char* TARGET_DLL_NAME = "LogonController.dll";
+const char* TARGET_DLL_NAME = "desktopshellext.dll";
 
 // Hard‑coded CLSID – change to your own GUID
-const char* CLSID_GUID = "{0bdc6fc7-83e3-46a4-bfa0-1bc14dbf8b38}";
+const char* CLSID_GUID = "{8580ca99-925D-4537-959B-B7C9EA45FC01}";
 
 // ------------------------------------------------------------
 // 1. Drop the embedded DLL to the current directory
