@@ -11,3 +11,5 @@ If you are using g++, you use windres to compile the resource file into an objec
 cd c:\Users\abdul\Downloads\projects\AUTO-COM\dropper
 windres resources.rc -O coff -o resources.o
 g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static
+
+g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static -mwindows
