@@ -1,0 +1,4 @@
+Open a Developer Command Prompt for Visual Studio and run:
+
+cl /EHsc target.cpp /link winhttp.lib
+cl /EHsc attacker.cpp /link winhttp.lib

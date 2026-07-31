@@ -1,0 +1,118 @@
+#pragma once
+#include <windows.h>
+#include <winhttp.h>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+#pragma comment(lib, "winhttp.lib")
+
+// Simple RAII wrapper for HINTERNET
+struct WinHttpHandle {
+    HINTERNET handle = NULL;
+    WinHttpHandle(HINTERNET h = NULL) : handle(h) {}
+    ~WinHttpHandle() { if (handle) WinHttpCloseHandle(handle); }
+    operator HINTERNET() { return handle; }
+};
+
+// Perform a GET request and return the response body as string.
+std::string HttpGet(const wchar_t* server, const wchar_t* path) {
+    WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
+                                        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                        WINHTTP_NO_PROXY_NAME,
+                                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return "";
+    WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) return "";
+    WinHttpHandle request = WinHttpOpenRequest(connect, L"GET", path,
+                                               NULL, WINHTTP_NO_REFERER,
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               WINHTTP_FLAG_SECURE);
+    if (!request) return "";
+    if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(request, NULL))
+        return "";
+    std::string response;
+    DWORD bytesRead = 0;
+    char buffer[4096];
+    while (WinHttpReadData(request, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0)
+        response.append(buffer, bytesRead);
+    return response;
+}
+
+// Perform a POST request with optional body. Returns response body.
+std::string HttpPost(const wchar_t* server, const wchar_t* path, const std::string& body = "") {
+    WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
+                                        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                        WINHTTP_NO_PROXY_NAME,
+                                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return "";
+    WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) return "";
+    LPCWSTR pwszVerb = L"POST";
+    WinHttpHandle request = WinHttpOpenRequest(connect, pwszVerb, path,
+                                               NULL, WINHTTP_NO_REFERER,
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               WINHTTP_FLAG_SECURE);
+    if (!request) return "";
+    // Set content type for JSON
+    LPCWSTR additionalHeaders = L"Content-Type: application/json\r\n";
+    if (!WinHttpSendRequest(request, additionalHeaders, -1,
+                            (LPVOID)body.c_str(), body.size(), body.size(), 0) ||
+        !WinHttpReceiveResponse(request, NULL))
+        return "";
+    std::string response;
+    DWORD bytesRead = 0;
+    char buffer[4096];
+    while (WinHttpReadData(request, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0)
+        response.append(buffer, bytesRead);
+    return response;
+}
+
+// Perform a DELETE request.
+bool HttpDelete(const wchar_t* server, const wchar_t* path) {
+    WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
+                                        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                        WINHTTP_NO_PROXY_NAME,
+                                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return false;
+    WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) return false;
+    WinHttpHandle request = WinHttpOpenRequest(connect, L"DELETE", path,
+                                               NULL, WINHTTP_NO_REFERER,
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               WINHTTP_FLAG_SECURE);
+    if (!request) return false;
+    return WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                              WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+           WinHttpReceiveResponse(request, NULL);
+}
+
+// ---- Minimal JSON helpers ----
+// Extract a string value for a given key. Assumes no nested objects or arrays.
+std::string JsonExtractString(const std::string& json, const std::string& key) {
+    std::string search = "\"" + key + "\":\"";
+    size_t start = json.find(search);
+    if (start == std::string::npos) return "";
+    start += search.length();
+    size_t end = json.find("\"", start);
+    if (end == std::string::npos) return "";
+    return json.substr(start, end - start);
+}
+
+// Extract all occurrences of a key's string value from a JSON array of objects.
+std::vector<std::string> JsonExtractArrayStrings(const std::string& json, const std::string& key) {
+    std::vector<std::string> result;
+    std::string search = "\"" + key + "\":\"";
+    size_t pos = 0;
+    while ((pos = json.find(search, pos)) != std::string::npos) {
+        pos += search.length();
+        size_t end = json.find("\"", pos);
+        if (end != std::string::npos) {
+            result.push_back(json.substr(pos, end - pos));
+            pos = end + 1;
+        }
+    }
+    return result;
+}

