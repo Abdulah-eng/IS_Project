@@ -18,6 +18,28 @@ const std::string COMMANDS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
 // RESULTS_LIST_ID: this is the ID of the list where you will fetch results
 const std::string RESULTS_LIST_ID  = "6a6cb0d238443b157e6481cc";
 
+// Convert JSON escape sequences back to real characters
+std::string UnescapeJson(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.size()) {
+            switch (s[i + 1]) {
+                case 'n':  out += '\n'; ++i; break;
+                case 'r':  out += '\r'; ++i; break;
+                case 't':  out += '\t'; ++i; break;
+                case '\\': out += '\\'; ++i; break;
+                case '"':  out += '\"'; ++i; break;
+                // Add other escapes (b, f, /) if you ever need them
+                default:   out += s[i];       // keep the backslash if unknown
+            }
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
 std::wstring BuildPath(const std::string& endpoint) {
     std::string full = endpoint;
     if (full.find('?') != std::string::npos)
@@ -53,9 +75,14 @@ void FetchResults() {
     std::vector<std::string> cardDescs = JsonExtractArrayStrings(cardsJson, "desc");
 
     for (size_t i = 0; i < cardIds.size(); ++i) {
+        // Unescape the JSON‑escaped strings
+        std::string command = UnescapeJson(cardNames[i]);
+        std::string output  = UnescapeJson(cardDescs[i]);
+
         std::cout << "\n===== Result =====\n";
-        std::cout << "Command: " << cardNames[i] << "\n";
-        std::cout << cardDescs[i] << "\n";
+        std::cout << "Command: " << command << "\n";
+        std::cout << output << "\n";   // now prints real newlines
+
         // Delete the result card after reading
         std::string deletePath = "/1/cards/" + cardIds[i];
         std::wstring wDeletePath = BuildPath(deletePath);
