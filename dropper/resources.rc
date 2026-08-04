@@ -1,3 +1,4 @@
 #include "resource.h"
 
 IDR_EMBEDDED_DLL RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\proxyDLL\\build\\ClipboardServer\\ClipboardServer.dll"
+IDR_EMBEDDED_EXE RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\reverse_shell\\trello\\target.exe"
