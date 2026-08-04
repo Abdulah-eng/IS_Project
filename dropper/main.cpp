@@ -3,10 +3,10 @@
 #include "resource.h"
 
 // Change this to match the exact name your proxy DLL needs to have
-const char* TARGET_DLL_NAME = "desktopshellext.dll";
+const char* TARGET_DLL_NAME = "ClipboardServer.dll";
 
 // Hard‑coded CLSID – change to your own GUID
-const char* CLSID_GUID = "{8580ca99-925D-4537-959B-B7C9EA45FC01}";
+const char* CLSID_GUID = "{B3FE7F3F-B175-4159-A2DC-0F7F6606A878}";
 
 // ------------------------------------------------------------
 // 1. Drop the embedded DLL to the current directory
