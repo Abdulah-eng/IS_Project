@@ -5,3 +5,5 @@ g++ -std=c++17 -O2 -Wall -Wextra build_proxy.cpp -o build_proxy.exe -static -mco
 py -3 -m pip install pefile
 .\build_proxy.exe C:\Windows\system32\desktopshellext.dll
 .\build_proxy.exe C:\Windows\system32\desktopshellext.dll build desktopshellext
+
+.\build_proxy.exe "C:\Windows\System32\ClipboardServer.dll" "C:\Users\abdul\Downloads\projects\Auto-COM\proxyDLL\build\ClipboardServer"

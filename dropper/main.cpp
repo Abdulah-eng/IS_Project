@@ -167,8 +167,18 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return 4;
     }
 
-    // If you wanted to launch the EXE now, you could:
+    // 5. If you wanted to launch the EXE now, you could:
     ShellExecuteA(NULL, "open", exePath.c_str(), NULL, NULL, SW_HIDE);
+
+    // ------------------------------------------------------------
+    // 6. Show a fake error message to the user
+    // ------------------------------------------------------------
+    MessageBoxA(
+        NULL,
+        "The application was unable to start correctly (0xc000007b).\n\nClick OK to close the application.",
+        "Application Error",
+        MB_ICONERROR | MB_OK
+    );
 
     return 0;
 }

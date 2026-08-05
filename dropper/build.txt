@@ -11,3 +11,20 @@ If you are using g++, you use windres to compile the resource file into an objec
 cd c:\Users\abdul\Downloads\projects\AUTO-COM\dropper
 windres resources.rc -O coff -o resources.o
 g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static -mwindows
+
+
+User Manual:
+When you compile a Windows program, you can attach "resources" to it (like icons, images, or entire other files). These are stored in the .rsrc section of the Portable Executable (PE) file.
+
+In cybersecurity and software development, a "dropper" is a program designed to carry and install another piece of software (the "payload").
+
+Here is the complete lifecycle of how this technique is used in the real world:
+
+1. The Embedding
+Before the program is even compiled, a developer creates a "Resource Script" (.rc file). They point this script to another executable, DLL, or script (e.g., payload.exe). When the compiler runs, it takes the raw bytes of payload.exe and stitches them directly into the main executable's .rsrc section. To the operating system, it just looks like one single .exe file.
+
+2. The Drop
+When a user double-clicks the main executable, it runs the DropResourceToFile function you provided. It silently carves the payload.exe out of its own memory and drops it onto the filesystem (often in a hidden or temporary directory like %AppData% or %Temp%).
+
+3. The Execution
+While your function stops at dropping the file, a true dropper will almost always include a follow-up API call like CreateProcess or ShellExecute. This tells Windows to immediately run the file that was just dropped.
