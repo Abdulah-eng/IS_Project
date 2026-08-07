@@ -89,16 +89,69 @@ bool HttpDelete(const wchar_t* server, const wchar_t* path) {
            WinHttpReceiveResponse(request, NULL);
 }
 
-// ---- Minimal JSON helpers ----
-// Extract a string value for a given key. Assumes no nested objects or arrays.
+// JSON unescaping (same as before)
+std::string UnescapeJson(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.size()) {
+            switch (s[i + 1]) {
+                case 'n':  out += '\n'; ++i; break;
+                case 'r':  out += '\r'; ++i; break;
+                case 't':  out += '\t'; ++i; break;
+                case '\\': out += '\\'; ++i; break;
+                case '"':  out += '\"'; ++i; break;
+                default:   out += s[i];
+            }
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+
+// // ---- Minimal JSON helpers ----
+// // Extract a string value for a given key. Assumes no nested objects or arrays.
+// std::string JsonExtractString(const std::string& json, const std::string& key) {
+//     std::string search = "\"" + key + "\":\"";
+//     size_t start = json.find(search);
+//     if (start == std::string::npos) return "";
+//     start += search.length();
+//     size_t end = json.find("\"", start);
+//     if (end == std::string::npos) return "";
+//     return json.substr(start, end - start);
+// }
+
 std::string JsonExtractString(const std::string& json, const std::string& key) {
     std::string search = "\"" + key + "\":\"";
     size_t start = json.find(search);
-    if (start == std::string::npos) return "";
+
+    if (start == std::string::npos)
+        return "";
+
     start += search.length();
-    size_t end = json.find("\"", start);
-    if (end == std::string::npos) return "";
-    return json.substr(start, end - start);
+
+    std::string value;
+    bool escaped = false;
+
+    for (size_t i = start; i < json.size(); ++i) {
+        char c = json[i];
+
+        if (escaped) {
+            value += '\\';
+            value += c;
+            escaped = false;
+        } else if (c == '\\') {
+            escaped = true;
+        } else if (c == '"') {
+            break;
+        } else {
+            value += c;
+        }
+    }
+
+    return UnescapeJson(value);
 }
 
 // Extract all occurrences of a key's string value from a JSON array of objects.
@@ -138,27 +191,6 @@ std::string JsonEscape(const std::string& s) {
                 } else {
                     out += c;
                 }
-        }
-    }
-    return out;
-}
-
-// JSON unescaping (same as before)
-std::string UnescapeJson(const std::string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (size_t i = 0; i < s.size(); ++i) {
-        if (s[i] == '\\' && i + 1 < s.size()) {
-            switch (s[i + 1]) {
-                case 'n':  out += '\n'; ++i; break;
-                case 'r':  out += '\r'; ++i; break;
-                case 't':  out += '\t'; ++i; break;
-                case '\\': out += '\\'; ++i; break;
-                case '"':  out += '\"'; ++i; break;
-                default:   out += s[i];
-            }
-        } else {
-            out += s[i];
         }
     }
     return out;
