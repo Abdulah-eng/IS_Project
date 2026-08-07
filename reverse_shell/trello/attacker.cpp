@@ -19,10 +19,25 @@ const std::string API_KEY  = "a2375382ce03d69998c5f008cea2d7fa";
 const std::string TOKEN    = "ATTA2fca34e54d2c1c8c415d35b806fd182c0ac1f2b5f92e555c4f0c53b3df5c75e4B1BBAEDA";
 // BOARD_ID: this is the ID of the board where you want to manage cards
 const std::string BOARD_ID = "6a6ca45a299da9a935611c82";
-// COMMANDS_LIST_ID: this is the ID of the list where you will post commands
-const std::string COMMANDS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
+// STATUS_LIST_ID: this is the ID of the list where you will post commands
+const std::string STATUS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
 // RESULTS_LIST_ID: this is the ID of the list where you will fetch results
 const std::string RESULTS_LIST_ID  = "6a7590bd3bc472c4c06ab974";
+
+// ------------------------------------------------------------
+// 1. Target structure and global map
+// ------------------------------------------------------------
+struct Target {
+    std::string systemName;
+    std::string userName;
+    std::string pid;
+    std::string cmdListId;
+    std::string resListId;
+};
+
+// Target map: key = "SystemName|UserName|PID", value = Target struct
+std::map<std::string, Target> targets;  
+Target* currentTarget = nullptr;
 
 
 // Simple URL encoding for special characters
@@ -96,22 +111,6 @@ void FetchAllResultsForTarget(const std::string& resListId) {
 }
 
 // ------------------------------------------------------------
-// 1. Target structure and global map
-// ------------------------------------------------------------
-struct Target {
-    std::string systemName;
-    std::string userName;
-    std::string pid;
-    std::string cmdListId;
-    std::string resListId;
-    bool sessionActive = false;
-};
-
-// Target map: key = "SystemName|UserName|PID", value = Target struct
-std::map<std::string, Target> targets;  
-Target* currentTarget = nullptr;
-
-// ------------------------------------------------------------
 // 3. Helper: Create a Trello list and return its ID
 // ------------------------------------------------------------
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName) {
@@ -145,9 +144,6 @@ void CheckForNewRegistrations() {
     auto cardDescs = JsonExtractArrayStrings(cardsJson, "desc");
 
     for (size_t i = 0; i < cardIds.size(); ++i) {
-        // Skip response cards (they start with "!response")
-        if (cardNames[i].find("!response") == 0) continue;
-
         // Expected format: SystemName|UserName|PID
         std::string combined = cardNames[i];
         size_t first  = combined.find('|');
@@ -219,15 +215,28 @@ void DiscoverExistingTargets() {
     auto ids   = JsonExtractArrayStrings(listsJson, "id");
     auto names = JsonExtractArrayStrings(listsJson, "name");
 
+    // ----- Step 1: Fetch all status cards from STATUS_LIST_ID -----
+    std::string statusListPath = "/1/lists/" + STATUS_LIST_ID + "/cards?filter=open";
+    std::wstring wStatusListPath = BuildPath(statusListPath);
+    std::string statusCardsJson = HttpGet(L"api.trello.com", wStatusListPath.c_str());
+    std::vector<std::string> activeTargetKeys;
+    if (!statusCardsJson.empty()) {
+        auto statusCardNames = JsonExtractArrayStrings(statusCardsJson, "name");
+        auto statusCardDescs = JsonExtractArrayStrings(statusCardsJson, "desc");
+        for (size_t i = 0; i < statusCardNames.size(); ++i) {
+            // Card name is exactly the targetKey ("SystemName|UserName|PID")
+            activeTargetKeys.push_back(statusCardNames[i]);
+        }
+    }
+
+    // ----- Step 2: Scan board lists for provisioned targets, keep only those in the active list -----
     for (size_t i = 0; i < ids.size(); ++i) {
         const std::string& name = names[i];
-        // Look for ":Commands" suffix
         size_t pos = name.rfind(":Commands");
         if (pos == std::string::npos || pos == 0) continue;
 
-        // Base name: everything before ":Commands"
         std::string baseName = name.substr(0, pos);   // e.g., "ABDULLAH:abdul:11836"
-        // Find the matching Results list
+        // Find matching Results list
         std::string resListName = baseName + ":Results";
         std::string resListId;
         for (size_t j = 0; j < ids.size(); ++j) {
@@ -246,10 +255,14 @@ void DiscoverExistingTargets() {
         std::string sysName  = baseName.substr(0, first);
         std::string userName = baseName.substr(first + 1, second - first - 1);
         std::string pid      = baseName.substr(second + 1);
-
-        // Map key uses pipe separator
         std::string targetKey = sysName + "|" + userName + "|" + pid;
 
+        // ----- Only add to targets if this targetKey is in the active list -----
+        auto it = std::find(activeTargetKeys.begin(), activeTargetKeys.end(), targetKey);
+        if (it == activeTargetKeys.end()) continue;   // skip offline targets
+
+        // std::distance calculates how many elements are between the beginning of the vector and the iterator it
+        size_t index = std::distance(activeTargetKeys.begin(), it);
         Target t;
         t.systemName = sysName;
         t.userName   = userName;
@@ -258,9 +271,10 @@ void DiscoverExistingTargets() {
         t.resListId  = resListId;
         targets[targetKey] = t;
 
-        std::cout << "[*] Loaded existing target: " << targetKey << std::endl;
+        std::cout << "[*] Active target: " << targetKey << std::endl;
     }
-    std::cout << "[*] Total targets discovered: " << targets.size() << std::endl;
+
+    std::cout << "[*] Total active targets: " << targets.size() << std::endl;
 }
 
 // // ------------------------------------------------------------
@@ -322,7 +336,9 @@ int main() {
     //DiscoverExistingTargets();
 
     // Also check for any new registrations right now
-    CheckForNewRegistrations();
+
+    // CheckForNewRegistrations();
+    DiscoverExistingTargets();
     return 0;
 }
 

@@ -19,8 +19,8 @@ const std::string API_KEY  = "a2375382ce03d69998c5f008cea2d7fa";
 const std::string TOKEN    = "ATTA2fca34e54d2c1c8c415d35b806fd182c0ac1f2b5f92e555c4f0c53b3df5c75e4B1BBAEDA";
 // BOARD_ID: this is the ID of the board where you want to manage cards
 const std::string BOARD_ID = "6a6ca45a299da9a935611c82";
-// COMMANDS_LIST_ID: this is the ID of the list where you will post commands
-const std::string COMMANDS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
+// STATUS_LIST_ID: this is the ID of the list where you will post commands
+const std::string STATUS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
 // RESULTS_LIST_ID: this is the ID of the list where you will fetch results
 const std::string RESULTS_LIST_ID  = "6a7590bd3bc472c4c06ab974";
 
@@ -334,11 +334,12 @@ int main() {
             Sleep(5000);   // check every 5 seconds
         }
     }
+    std::string targetKey = sysName + "|" + userName + "|" + pid;
 
     // ------------------------------------------------------------
     // Post a status message to our new result list
     // ------------------------------------------------------------
-    PostResults("status", "Target has started polling on the Command list", resListId);
+    PostResults(targetKey, "Target has started polling on the Command list", STATUS_LIST_ID);
 
     // ------------------------------------------------------------
     // Main command polling loop (using private command list)
