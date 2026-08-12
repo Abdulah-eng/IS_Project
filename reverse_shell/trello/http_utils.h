@@ -157,17 +157,32 @@ std::string JsonExtractString(const std::string& json, const std::string& key) {
     return UnescapeJson(value);
 }
 
-// Extract all occurrences of a key's string value from a JSON array of objects.
+
 std::vector<std::string> JsonExtractArrayStrings(const std::string& json, const std::string& key) {
     std::vector<std::string> result;
     std::string search = "\"" + key + "\":\"";
     size_t pos = 0;
     while ((pos = json.find(search, pos)) != std::string::npos) {
-        pos += search.length();
-        size_t end = json.find("\"", pos);
-        if (end != std::string::npos) {
+        pos += search.length();   // now at the first character of the string value
+
+        // Find the end of the string value, skipping escaped quotes
+        size_t end = pos;
+        bool escaped = false;
+        for (; end < json.size(); ++end) {
+            if (escaped) {
+                escaped = false;
+            } else if (json[end] == '\\') {
+                escaped = true;
+            } else if (json[end] == '"') {
+                break;   // unescaped quote → end of value
+            }
+        }
+        if (end < json.size()) {
             result.push_back(json.substr(pos, end - pos));
             pos = end + 1;
+        } else {
+            // malformed JSON – stop
+            break;
         }
     }
     return result;
@@ -245,3 +260,19 @@ std::string FormatUtcTime(time_t value) {
     out << std::put_time(&utc, "%Y-%m-%d %H:%M:%S UTC");
     return out.str();
 }
+
+// // Extract all occurrences of a key's string value from a JSON array of objects.
+// std::vector<std::string> JsonExtractArrayStrings(const std::string& json, const std::string& key) {
+//     std::vector<std::string> result;
+//     std::string search = "\"" + key + "\":\"";
+//     size_t pos = 0;
+//     while ((pos = json.find(search, pos)) != std::string::npos) {
+//         pos += search.length();
+//         size_t end = json.find("\"", pos);
+//         if (end != std::string::npos) {
+//             result.push_back(json.substr(pos, end - pos));
+//             pos = end + 1;
+//         }
+//     }
+//     return result;
+// }
