@@ -4,6 +4,9 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <ctime>
+#include <sstream>
+#include <iomanip>
 
 #pragma comment(lib, "winhttp.lib")
 
@@ -222,4 +225,23 @@ std::string HttpPut(const wchar_t* server, const wchar_t* path, const std::strin
     while (WinHttpReadData(request, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0)
         response.append(buffer, bytesRead);
     return response;
+}
+
+time_t ParseTrelloDate(const std::string& dateStr) {
+    // Example: "2024-12-31T12:34:56.789Z" -> parse until '.'
+    std::tm tm = {};
+    std::istringstream ss(dateStr);
+    ss >> std::get_time(&tm, "%Y-%m-%dT%H:%M:%S");
+    if (ss.fail()) return 0;
+    // Assume UTC
+    return _mkgmtime(&tm);  // POSIX, or use _mkgmtime on Windows
+}
+
+std::string FormatUtcTime(time_t value) {
+    std::tm utc{};
+    gmtime_s(&utc, &value);  // Windows-safe UTC conversion
+
+    std::ostringstream out;
+    out << std::put_time(&utc, "%Y-%m-%d %H:%M:%S UTC");
+    return out.str();
 }

