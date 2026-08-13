@@ -462,6 +462,72 @@ void RunInteractiveSession(const std::string& targetKey,
     }
 }
 
+// Delete all open cards in a list
+void DeleteAllCardsInList(const std::string& listId) {
+    std::string listPath = "/1/lists/" + listId + "/cards?filter=open";
+    std::wstring wListPath = BuildPath(listPath);
+    std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
+    for (const auto& cardId : JsonExtractArrayStrings(cardsJson, "id")) {
+        std::string deletePath = "/1/cards/" + cardId;
+        HttpDelete(L"api.trello.com", BuildPath(deletePath).c_str());
+    }
+}
+
+// Archive a Trello list (Trello has no hard-delete for lists)
+bool ArchiveList(const std::string& listId) {
+    std::string putPath = "/1/lists/" + listId + "?key=" + API_KEY + "&token=" + TOKEN;
+    std::wstring wPutPath(putPath.begin(), putPath.end());
+    std::string resp = HttpPut(L"api.trello.com", wPutPath.c_str(), "{\"closed\":true}");
+    return !resp.empty();
+}
+
+// Find and delete the status card for a target key
+void DeleteStatusCard(const std::string& targetKey) {
+    std::string listPath = "/1/lists/" + STATUS_LIST_ID + "/cards?filter=open";
+    std::wstring wListPath = BuildPath(listPath);
+    std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
+    auto ids   = JsonExtractArrayStrings(cardsJson, "id");
+    auto names = JsonExtractArrayStrings(cardsJson, "name");
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (names[i] == targetKey) {
+            HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + ids[i]).c_str());
+            break;
+        }
+    }
+}
+
+// Find and delete the registration card
+void DeleteRegistrationCard(const std::string& targetKey) {
+    std::string listPath = "/1/lists/" + RESULTS_LIST_ID + "/cards?filter=open";
+    std::wstring wListPath = BuildPath(listPath);
+    std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
+    auto ids   = JsonExtractArrayStrings(cardsJson, "id");
+    auto names = JsonExtractArrayStrings(cardsJson, "name");
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (names[i] == targetKey) {
+            HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + ids[i]).c_str());
+            break;
+        }
+    }
+}
+
+bool DeleteTarget(const Target& t, const std::string& targetKey) {
+
+    // 2. Clear leftover cards in command/results lists
+    DeleteAllCardsInList(t.cmdListId);
+    DeleteAllCardsInList(t.resListId);
+
+    // 3. Archive the per-target lists
+    ArchiveList(t.cmdListId);
+    ArchiveList(t.resListId);
+
+    // 4. Remove status + registration cards
+    DeleteStatusCard(targetKey);
+    DeleteRegistrationCard(targetKey);
+
+    return true;
+}
+
 int main(int argc, char* argv[]) {
     // ------------------------------------------------------------
     // If launched with "--interactive", run a single target session
@@ -486,7 +552,7 @@ int main(int argc, char* argv[]) {
 
         // 2. Short wait to let newly provisioned targets post status/heartbeat
         std::cout << "Refreshing targets...\n";
-        std::this_thread::sleep_for(std::chrono::seconds(15));
+        std::this_thread::sleep_for(std::chrono::seconds(10));
 
         // 3. Discover all targets (online and offline)
         DiscoverExistingTargets();
@@ -508,6 +574,7 @@ int main(int argc, char* argv[]) {
         }
         std::cout << "  R. Refresh targets\n";
         std::cout << "  0. Quit\n";
+        std::cout << "  D. Delete a target\n";
         std::cout << "Select target (1-" << keys.size() << "), R to refresh, 0 to quit: ";
 
         std::string choiceStr;
@@ -516,6 +583,25 @@ int main(int argc, char* argv[]) {
         // Handle refresh request
         if (choiceStr == "R" || choiceStr == "r") {
             continue;   // loop again -> refresh
+        }
+
+        else if (choiceStr == "D" || choiceStr == "d") {
+            std::cout << "Enter target number to delete (1-" << keys.size() << "): ";
+            int delChoice;
+            std::cin >> delChoice;
+            if (delChoice >= 1 && delChoice <= (int)keys.size()) {
+                std::string key = keys[delChoice - 1];
+                std::cout << "Delete " << key << "? (yes/no): ";
+                std::string confirm;
+                std::cin >> confirm;
+                if (confirm == "yes") {
+                    DeleteTarget(targets[key], key);
+                    targets.erase(key);
+                    std::cout << "[+] Target deleted.\n";
+                }
+            }
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            continue;
         }
 
         // Convert to integer
