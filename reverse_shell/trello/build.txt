@@ -1,7 +1,23 @@
-Open a Developer Command Prompt for Visual Studio and run:
+Open a Developer Command Prompt for Visual Studio, or use MinGW.
 
-cl /EHsc target.cpp /link winhttp.lib advapi32.lib
-x86_64-w64-mingw32-g++ -std=c++17 -O2 target.cpp -o target.exe -lwinhttp -lws2_32 -pthread
+Shared sources (link into both binaries):
+  http_utils.cpp
+  trello_api.cpp
 
-cl /EHsc attacker.cpp /link winhttp.lib
-g++ -std=c++17 attacker.cpp -o attacker.exe -lwinhttp -static-libgcc -static-libstdc++ -static
+--- MSVC ---
+cl /EHsc /std:c++17 attacker.cpp http_utils.cpp trello_api.cpp /link winhttp.lib
+cl /EHsc /std:c++17 target.cpp   http_utils.cpp trello_api.cpp /link winhttp.lib advapi32.lib
+
+--- MinGW (g++) ---
+g++ -std=c++17 attacker.cpp http_utils.cpp trello_api.cpp -o attacker.exe -lwinhttp -static-libgcc -static-libstdc++ -static
+g++ -std=c++17 target.cpp   http_utils.cpp trello_api.cpp -o target.exe   -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static
+
+--- Cross-compile (x86_64-w64-mingw32) ---
+x86_64-w64-mingw32-g++ -std=c++17 -O2 target.cpp http_utils.cpp trello_api.cpp -o target.exe -lwinhttp -ladvapi32 -lws2_32 -pthread
+
+File layout:
+  config.h        - shared Trello credentials / board IDs
+  http_utils.h/.cpp - WinHTTP + JSON helpers
+  trello_api.h/.cpp - shared Trello card/list operations
+  attacker.cpp    - console: register, discover, interactive, delete
+  target.cpp      - implant: register, shell session, poll, heartbeat
