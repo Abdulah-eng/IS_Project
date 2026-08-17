@@ -45,11 +45,34 @@ std::string CreateTrelloList(const std::string& boardId, const std::string& list
     return JsonExtractString(resp, "id");
 }
 
+static std::string TruncateForTrelloDesc(const std::string& result) {
+    if (result.size() <= TRELLO_DESC_MAX)
+        return result;
+
+    const std::string markerPrefix = "\n\n[truncated: output was ";
+    const std::string markerSuffix = " chars; showing first ";
+    const std::string markerEnd = "]";
+
+    // Reserve space so escaped output + marker still fit under the hard limit.
+    const size_t approxMarkerLen =
+        markerPrefix.size() + 20 + markerSuffix.size() + 20 + markerEnd.size();
+    size_t keep = (TRELLO_DESC_MAX > approxMarkerLen)
+        ? (TRELLO_DESC_MAX - approxMarkerLen)
+        : TRELLO_DESC_MAX;
+
+    std::string truncated = result.substr(0, keep);
+    truncated += markerPrefix + std::to_string(result.size())
+              + markerSuffix + std::to_string(keep) + markerEnd;
+    return truncated;
+}
+
 std::string PostResults(const std::string& command, const std::string& result, const std::string& listId) {
+    std::string safeResult = TruncateForTrelloDesc(result);
+
     std::string jsonBody =
         "{\"idList\":\"" + JsonEscape(listId) +
         "\",\"name\":\"" + JsonEscape(command.substr(0, 50)) +
-        "\",\"desc\":\"" + JsonEscape(result) + "\"}";
+        "\",\"desc\":\"" + JsonEscape(safeResult) + "\"}";
 
     std::string urlPath = "/1/cards?key=" + API_KEY + "&token=" + TOKEN;
     std::wstring wUrlPath(urlPath.begin(), urlPath.end());

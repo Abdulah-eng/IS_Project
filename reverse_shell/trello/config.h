@@ -11,3 +11,6 @@ inline const std::string RESULTS_LIST_ID = "6a7590bd3bc472c4c06ab974";
 
 // Seconds after which a target is considered offline (attacker-side).
 inline const int HEARTBEAT_TIMEOUT = 60;
+
+// Trello card desc max is 16384. Keep headroom for JsonEscape expansion.
+inline const size_t TRELLO_DESC_MAX = 15000;
