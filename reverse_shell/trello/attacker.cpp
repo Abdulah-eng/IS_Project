@@ -262,7 +262,7 @@ std::string WaitForResult(const std::string& resListId, int timeoutSecs = 30) {
         auto now = std::chrono::steady_clock::now();
         if (std::chrono::duration_cast<std::chrono::seconds>(now - start).count() > timeoutSecs)
             return "";
-        std::this_thread::sleep_for(std::chrono::seconds(2));
+        std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 }
 

@@ -23,6 +23,25 @@ bool   g_sessionActive     = false;
 
 const std::string END_MARKER = "___CMD_END___";
 
+// Add this function before StartSession()
+std::string GetShellCommandLine() {
+    // XOR-encoded bytes for "cmd.exe /D /Q" with key 0x5A
+    unsigned char encoded[] = {
+        0x39, 0x37, 0x3E, 0x74, 0x3F, 0x22, 0x3F,
+        0x7A, 0x75, 0x1E, 0x7A, 0x75, 0x0B
+    };
+    const unsigned char key = 0x5A;
+
+    std::string cmd;
+    cmd.reserve(sizeof(encoded));
+
+    for (unsigned char c : encoded) {
+        cmd.push_back(static_cast<char>(c ^ key));
+    }
+
+    return cmd;
+}
+
 // ------------------------------------------------------------
 // Persistent cmd.exe session
 // ------------------------------------------------------------
@@ -51,7 +70,7 @@ bool StartSession() {
     si.hStdOutput = hChildStdoutWrite;
     si.hStdError  = hChildStdoutWrite;
 
-    std::string cmdLine = "cmd.exe /D /Q";
+    std::string cmdLine = GetShellCommandLine();
     std::vector<char> cmdBuf(cmdLine.begin(), cmdLine.end());
     cmdBuf.push_back('\0');
 
