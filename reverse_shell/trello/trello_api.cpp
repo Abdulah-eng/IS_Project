@@ -157,3 +157,12 @@ void DeleteCardByNameInList(const std::string& listId, const std::string& cardNa
         }
     }
 }
+
+std::string CreateTrelloCard(const std::string& listId, const std::string& cardName) {
+    std::string escapedName = JsonEscape(cardName);
+    std::string jsonBody = "{\"name\":\"" + escapedName + "\",\"idList\":\"" + listId + "\"}";
+    std::string urlPath = "/1/cards?key=" + API_KEY + "&token=" + TOKEN;
+    std::wstring wUrlPath(urlPath.begin(), urlPath.end());
+    std::string resp = HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
+    return JsonExtractString(resp, "id");
+}
