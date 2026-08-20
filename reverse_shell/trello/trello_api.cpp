@@ -81,13 +81,15 @@ std::string PostResults(const std::string& command, const std::string& result, c
     return HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
 }
 
-void PostCommandToTarget(const std::string& cmdListId, const std::string& command) {
+// returns the card id
+std::string PostCommandToTarget(const std::string& cmdListId, const std::string& command) {
     std::string fullQuery = "?key=" + API_KEY + "&token=" + TOKEN +
                             "&idList=" + cmdListId +
                             "&name=" + UrlEncode(command);
     std::wstring wPath = std::wstring(L"/1/cards") + std::wstring(fullQuery.begin(), fullQuery.end());
-    HttpPost(L"api.trello.com", wPath.c_str(), "");
+    std::string resp = HttpPost(L"api.trello.com", wPath.c_str(), "");
     std::cout << "[+] Command posted.\n";
+    return JsonExtractString(resp, "id");
 }
 
 void DeleteCommandCard(const std::string& cardId) {

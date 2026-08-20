@@ -11,7 +11,7 @@ std::wstring BuildPath(const std::string& endpoint);
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName);
 std::string CreateTrelloCard(const std::string& listId, const std::string& cardName);
 std::string PostResults(const std::string& command, const std::string& result, const std::string& listId);
-void        PostCommandToTarget(const std::string& cmdListId, const std::string& command);
+std::string PostCommandToTarget(const std::string& cmdListId, const std::string& command);
 void        DeleteCommandCard(const std::string& cardId);
 
 bool UpdateCardDesc(const std::string& cardId, const std::string& description);
