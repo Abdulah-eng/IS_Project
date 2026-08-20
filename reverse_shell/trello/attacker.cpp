@@ -272,9 +272,6 @@ bool DeleteTarget(const Target& t, const std::string& targetKey) {
     return true;
 }
 
-// ------------------------------------------------------------
-// Interactive session
-// ------------------------------------------------------------
 std::string WaitForResult(const std::string& resListId, int timeoutSecs = 30) {
     auto start = std::chrono::steady_clock::now();
     while (true) {
@@ -311,11 +308,12 @@ void RunInteractiveSession(const std::string& targetKey,
     FetchAllResultsForTarget(resListId);
 
     std::cout << "Type commands below. Use 'exit' to quit.\n";
+    std::cout << "Use '!download <path>' to fetch a file from the target (max 10 MB).\n";
     while (true) {
         std::cout << targetKey << " > ";
         std::string cmd;
         std::getline(std::cin, cmd);
-
+        
         if (cmd.empty()) continue;
 
         if (cmd.rfind("!set_poll ", 0) == 0) {
@@ -334,6 +332,12 @@ void RunInteractiveSession(const std::string& targetKey,
             FetchAllResultsForTarget(resListId);
             break;
         }
+
+        // if (cmd.rfind("!download ", 0) == 0) {
+        //     PostCommandToTarget(cmdListId, cmd);
+        //     HandleDownloadResult(resListId, cmd, 120);
+        //     continue;
+        // }
 
         PostCommandToTarget(cmdListId, cmd);
 

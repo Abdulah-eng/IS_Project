@@ -3,6 +3,7 @@
 #include <winhttp.h>
 #include <string>
 #include <vector>
+#include <cstdint>
 #include <ctime>
 
 #pragma comment(lib, "winhttp.lib")
@@ -19,6 +20,10 @@ std::string HttpGet(const wchar_t* server, const wchar_t* path);
 std::string HttpPost(const wchar_t* server, const wchar_t* path, const std::string& body = "");
 std::string HttpPut(const wchar_t* server, const wchar_t* path, const std::string& body);
 bool        HttpDelete(const wchar_t* server, const wchar_t* path);
+std::string HttpPostMultipart(const wchar_t* server, const wchar_t* path,
+                              const std::string& fieldName,
+                              const std::string& fileName,
+                              const std::vector<uint8_t>& data);
 
 std::string UnescapeJson(const std::string& s);
 std::string JsonEscape(const std::string& s);

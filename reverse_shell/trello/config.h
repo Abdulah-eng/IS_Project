@@ -14,3 +14,6 @@ inline const int HEARTBEAT_TIMEOUT = 60;
 
 // Trello card desc max is 16384. Keep headroom for JsonEscape expansion.
 inline const size_t TRELLO_DESC_MAX = 15000;
+
+// Trello attachment upload limit.
+inline const size_t TRELLO_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;

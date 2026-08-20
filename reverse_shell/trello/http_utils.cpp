@@ -73,6 +73,54 @@ bool HttpDelete(const wchar_t* server, const wchar_t* path) {
            WinHttpReceiveResponse(request, NULL);
 }
 
+std::string HttpPostMultipart(const wchar_t* server, const wchar_t* path,
+                              const std::string& fieldName,
+                              const std::string& fileName,
+                              const std::vector<uint8_t>& data) {
+    const std::string boundary = "----TrelloAgentBoundary7MA4YWxkTrZu0gW";
+
+    std::string headerPart =
+        "--" + boundary + "\r\n"
+        "Content-Disposition: form-data; name=\"" + fieldName +
+        "\"; filename=\"" + fileName + "\"\r\n"
+        "Content-Type: application/octet-stream\r\n\r\n";
+    std::string footerPart = "\r\n--" + boundary + "--\r\n";
+
+    std::vector<char> body;
+    body.reserve(headerPart.size() + data.size() + footerPart.size());
+    body.insert(body.end(), headerPart.begin(), headerPart.end());
+    body.insert(body.end(), data.begin(), data.end());
+    body.insert(body.end(), footerPart.begin(), footerPart.end());
+
+    WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
+                                        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                        WINHTTP_NO_PROXY_NAME,
+                                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return "";
+    WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) return "";
+    WinHttpHandle request = WinHttpOpenRequest(connect, L"POST", path,
+                                               NULL, WINHTTP_NO_REFERER,
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               WINHTTP_FLAG_SECURE);
+    if (!request) return "";
+
+    std::wstring contentType = L"Content-Type: multipart/form-data; boundary=" +
+        std::wstring(boundary.begin(), boundary.end()) + L"\r\n";
+
+    if (!WinHttpSendRequest(request, contentType.c_str(), -1,
+                            body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) ||
+        !WinHttpReceiveResponse(request, NULL))
+        return "";
+
+    std::string response;
+    DWORD bytesRead = 0;
+    char buffer[4096];
+    while (WinHttpReadData(request, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0)
+        response.append(buffer, bytesRead);
+    return response;
+}
+
 std::string HttpPut(const wchar_t* server, const wchar_t* path, const std::string& body) {
     WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
                                         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,

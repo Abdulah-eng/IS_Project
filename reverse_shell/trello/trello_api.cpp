@@ -7,6 +7,8 @@
 #include <iomanip>
 #include <sstream>
 #include <vector>
+#include <chrono>
+#include <thread>
 
 std::string UrlEncode(const std::string& value) {
     std::ostringstream escaped;
@@ -165,4 +167,52 @@ std::string CreateTrelloCard(const std::string& listId, const std::string& cardN
     std::wstring wUrlPath(urlPath.begin(), urlPath.end());
     std::string resp = HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
     return JsonExtractString(resp, "id");
+}
+
+static bool ExtractUrlFromJson(const std::string& json, std::string& outUrl) {
+    std::string key = "\"url\":\"";
+    size_t startPos = json.find(key);
+    if (startPos == std::string::npos) return false;
+
+    startPos += key.length();
+    size_t endPos = json.find("\"", startPos);
+    if (endPos == std::string::npos) return false;
+
+    outUrl = json.substr(startPos, endPos - startPos);
+    return true;
+}
+
+bool UpdateCardDesc(const std::string& cardId, const std::string& description) {
+    std::string jsonBody = "{\"desc\":\"" + JsonEscape(description) + "\"}";
+    std::string urlPath = "/1/cards/" + cardId + "?key=" + API_KEY + "&token=" + TOKEN;
+    std::wstring wUrlPath(urlPath.begin(), urlPath.end());
+    std::string resp = HttpPut(L"api.trello.com", wUrlPath.c_str(), jsonBody);
+    return !resp.empty();
+}
+
+static bool LooksLikeAttachmentUrl(const std::string& value) {
+    return value.rfind("https://", 0) == 0 || value.rfind("http://", 0) == 0;
+}
+
+bool UploadCardAttachment(const std::string& cardId,
+                          const std::string& fileName,
+                          const std::vector<uint8_t>& data,
+                          std::string& outAttachUrl) {
+    std::string urlPath = "/1/cards/" + cardId + "/attachments?key=" + API_KEY + "&token=" + TOKEN;
+    std::wstring wPath(urlPath.begin(), urlPath.end());
+    std::string jsonResponse = HttpPostMultipart(
+        L"api.trello.com", wPath.c_str(), "file", fileName, data);
+    if (jsonResponse.empty())
+        return false;
+
+    if (!ExtractUrlFromJson(jsonResponse, outAttachUrl))
+        return false;
+
+    if (!LooksLikeAttachmentUrl(outAttachUrl))
+        return false;
+
+    if (!UpdateCardDesc(cardId, outAttachUrl))
+        return false;
+
+    return true;
 }
