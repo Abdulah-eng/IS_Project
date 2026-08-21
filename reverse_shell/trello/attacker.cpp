@@ -328,7 +328,7 @@ void RunInteractiveSession(const std::string& targetKey,
 
         if (cmd == "exit" || cmd == "quit") {
             PostCommandToTarget(cmdListId, "!session_stop");
-            std::this_thread::sleep_for(std::chrono::seconds(3));
+            std::this_thread::sleep_for(std::chrono::seconds(pollIntervalSecs * 2));
             FetchAllResultsForTarget(resListId);
             break;
         }
@@ -339,6 +339,7 @@ void RunInteractiveSession(const std::string& targetKey,
             // Wait for result card with attachment URL
             std::string attachUrl;
             std::string resultCardId;
+            bool downloadFailed = false;
             auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(pollIntervalSecs * 2 + 10);
             while (std::chrono::steady_clock::now() < deadline) {
                 std::string listPath = "/1/lists/" + resListId + "/cards?filter=open&attachments=true";
@@ -353,13 +354,26 @@ void RunInteractiveSession(const std::string& targetKey,
                         resultCardId = cardIds[i];
                         break;
                     }
+                    else if (!desc.empty()) {
+                        // error response from target (PostResults path)
+                        std::cout << "[-] Download failed: " << desc << "\n";
+                        // clean up so it doesn't break the next command/session
+                        HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cardIds[i]).c_str());
+                        downloadFailed = true;
+                        break;
+                    }
                 }
                 if (!attachUrl.empty()) break;
                 std::this_thread::sleep_for(std::chrono::seconds(1));
             }
+            
+            if (downloadFailed) {
+                continue;
+            }
         
             if (attachUrl.empty()) {
                 std::cout << "[-] Download timed out.\n";
+                HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
                 continue;
             }
         
