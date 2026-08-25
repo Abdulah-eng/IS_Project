@@ -1,0 +1,2 @@
+g++ -std=c++17 test.cpp -o test.exe -lwinhttp
+g++ -std=c++17 download.cpp -o download.exe -lwinhttp

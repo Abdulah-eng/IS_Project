@@ -1,0 +1,631 @@
+#include "file_transfer.h"
+#include "config.h"
+#include "http_utils.h"
+#include "trello_api.h"
+
+#include <windows.h>
+#include <winhttp.h>
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+static std::string TrimPath(const std::string& path) {
+    size_t first = path.find_first_not_of(" \t\n\r\"'");
+    if (first == std::string::npos) return "";
+    size_t last = path.find_last_not_of(" \t\n\r\"'");
+    return path.substr(first, (last - first + 1));
+}
+
+static std::string BaseName(const std::string& path) {
+    size_t pos = path.find_last_of("/\\");
+    if (pos == std::string::npos) return path;
+    return path.substr(pos + 1);
+}
+
+static std::string Pad3(int n) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%03d", n);
+    return buf;
+}
+
+static std::string MakePartFileName(const std::string& originalName, int index, int total) {
+    if (total <= 1) return originalName;
+    return originalName + ".part" + Pad3(index) + "of" + Pad3(total);
+}
+
+static std::string BuildManifest(const std::string& originalName, uint64_t totalBytes,
+                                 uint64_t chunkBytes, int parts) {
+    return std::string(TRELLO_FILE_MANIFEST) +
+           "{\"originalName\":\"" + JsonEscape(originalName) +
+           "\",\"totalBytes\":" + std::to_string(totalBytes) +
+           ",\"chunkBytes\":" + std::to_string(chunkBytes) +
+           ",\"parts\":" + std::to_string(parts) + "}";
+}
+
+struct FileInfo {
+    bool ok = false;
+    std::string error;
+    std::string path;
+    std::string fileName;
+    uint64_t size = 0;
+};
+
+static FileInfo GetLocalFileInfo(const std::string& path) {
+    FileInfo result;
+    std::string filePath = TrimPath(path);
+    if (filePath.empty()) {
+        result.error = "Empty file path.";
+        return result;
+    }
+
+    DWORD attrs = GetFileAttributesA(filePath.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        result.error = "File not found. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+    if (attrs & FILE_ATTRIBUTE_DIRECTORY) {
+        result.error = "Path is a directory, not a file.";
+        return result;
+    }
+
+    HANDLE hFile = CreateFileA(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        result.error = "Cannot open file. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    LARGE_INTEGER fileSize{};
+    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart <= 0) {
+        CloseHandle(hFile);
+        result.error = "File is empty or size query failed.";
+        return result;
+    }
+    CloseHandle(hFile);
+
+    result.path = filePath;
+    result.fileName = BaseName(filePath);
+    result.size = (uint64_t)fileSize.QuadPart;
+    result.ok = true;
+    return result;
+}
+
+struct FileReadResult {
+    bool ok = false;
+    std::string error;
+    std::vector<uint8_t> data;
+};
+
+static FileReadResult ReadLocalFileChunk(const std::string& path, uint64_t offset, DWORD length) {
+    FileReadResult result;
+    if (length == 0) {
+        result.error = "Requested chunk length is 0.";
+        return result;
+    }
+
+    // Attempts to open the file at path with read-only access (GENERIC_READ). The flag FILE_SHARE_READ ensures other applications can still open and read the file simultaneously. If opening fails (e.g., file not found or permissions denied), it logs the Windows system error code using GetLastError() and aborts.
+    HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        result.error = "Cannot open file. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    // Moves the file cursor to the specified offset measured from the beginning of the file (FILE_BEGIN). This allows targeted reading of middle or tail sections of large files without reading the entire file from the start.
+    LARGE_INTEGER li{};
+    li.QuadPart = (LONGLONG)offset;
+    if (!SetFilePointerEx(hFile, li, NULL, FILE_BEGIN)) {
+        CloseHandle(hFile);
+        result.error = "Seek failed. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    // Resizes the output vector result.data to hold length bytes, giving ReadFile a direct pointer to contiguous memory via result.data.data().
+    result.data.resize(length);
+    DWORD bytesRead = 0;
+    if (!ReadFile(hFile, result.data.data(), length, &bytesRead, NULL) || bytesRead != length) {
+        CloseHandle(hFile);
+        result.error = "Failed to read chunk. Error: " + std::to_string(GetLastError());
+        result.data.clear();
+        return result;
+    }
+    CloseHandle(hFile);
+
+    result.ok = true;
+    return result;
+}
+
+static bool ExtractUrlFromJson(const std::string& json, std::string& outUrl) {
+    std::string key = "\"url\":\"";
+    size_t startPos = json.find(key);
+    if (startPos == std::string::npos) return false;
+
+    startPos += key.length();
+    size_t endPos = json.find("\"", startPos);
+    if (endPos == std::string::npos) return false;
+
+    outUrl = json.substr(startPos, endPos - startPos);
+    return true;
+}
+
+static void DeleteUploadedAttachments(const std::string& cardId,
+                                      const std::vector<std::string>& attachmentIds) {
+    for (const std::string& id : attachmentIds) {
+        if (id.empty()) continue;
+        HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cardId + "/attachments/" + id).c_str());
+    }
+}
+
+bool UploadFileToTrello(const std::string& filePath,
+                        const std::string& cardId,
+                        std::string& outAttachUrl,
+                        std::string& outErrorMessage)
+{
+    outAttachUrl.clear();
+    outErrorMessage.clear();
+
+    FileInfo info = GetLocalFileInfo(filePath);
+    if (!info.ok) {
+        outErrorMessage = "File Read Failed: " + info.error;
+        return false;
+    }
+
+    const uint64_t chunkSize = TRELLO_CHUNK_BYTES;
+    int totalParts = (int)((info.size + chunkSize - 1) / chunkSize);
+    if (totalParts < 1) {
+        outErrorMessage = "Invalid part count.";
+        return false;
+    }
+
+    std::wstring wPath = BuildPath("/1/cards/" + cardId + "/attachments");
+    std::vector<std::string> uploadedIds;
+    std::string firstUrl;
+
+    for (int i = 1; i <= totalParts; ++i) {
+        uint64_t offset = (uint64_t)(i - 1) * chunkSize;
+        uint64_t remaining = info.size - offset;
+        DWORD thisLen = (DWORD)((remaining > chunkSize) ? chunkSize : remaining);
+
+        FileReadResult chunk = ReadLocalFileChunk(info.path, offset, thisLen);
+        if (!chunk.ok) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "Failed to read part " + std::to_string(i) + " of " +
+                              std::to_string(totalParts) + ": " + chunk.error;
+            return false;
+        }
+
+        std::string partName = MakePartFileName(info.fileName, i, totalParts);
+        std::string jsonResponse = HttpPostMultipart(
+            L"api.trello.com", wPath.c_str(), "file", partName, chunk.data);
+
+        if (jsonResponse.empty()) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "WinHTTP POST failed on part " + std::to_string(i) +
+                              " of " + std::to_string(totalParts) + ".";
+            return false;
+        }
+
+        std::string attachUrl;
+        if (!ExtractUrlFromJson(jsonResponse, attachUrl)) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "Failed to parse URL from part " + std::to_string(i) +
+                              " response: " + jsonResponse;
+            return false;
+        }
+        if (firstUrl.empty()) firstUrl = attachUrl;
+
+        std::string attachId = JsonExtractString(jsonResponse, "id");
+        if (!attachId.empty())
+            uploadedIds.push_back(attachId);
+
+        if (i < totalParts)
+            Sleep(150);
+    }
+
+    outAttachUrl = firstUrl;
+
+    std::string manifest = BuildManifest(info.fileName, info.size, chunkSize, totalParts);
+    if (!UpdateCardDesc(cardId, manifest)) {
+        outErrorMessage = "Parts uploaded, but failed to write manifest to card description.";
+        return false;
+    }
+
+    return true;
+}
+
+static uint64_t JsonExtractUint64(const std::string& json, const std::string& key) {
+    std::string search = "\"" + key + "\":";
+    size_t start = json.find(search);
+    if (start == std::string::npos)
+        return 0;
+    start += search.length();
+    while (start < json.size() && (json[start] == ' ' || json[start] == '\t'))
+        ++start;
+    uint64_t v = 0;
+    bool any = false;
+    while (start < json.size() && isdigit((unsigned char)json[start])) {
+        any = true;
+        v = v * 10 + (uint64_t)(json[start] - '0');
+        ++start;
+    }
+    return any ? v : 0;
+}
+
+struct AttachmentInfo {
+    std::string id;
+    std::string name;
+    std::string url;
+    uint64_t bytes = 0;
+};
+
+static std::string UrlEncodePathSegment(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (unsigned char c : s) {
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            out += (char)c;
+        } else {
+            char buf[8];
+            snprintf(buf, sizeof(buf), "%%%02X", c);
+            out += buf;
+        }
+    }
+    return out;
+}
+
+static std::wstring TrelloOAuthHeader() {
+    std::wstring wKey(API_KEY.begin(), API_KEY.end());
+    std::wstring wTok(TOKEN.begin(), TOKEN.end());
+    return L"Authorization: OAuth oauth_consumer_key=\"" + wKey +
+           L"\", oauth_token=\"" + wTok + L"\"\r\n";
+}
+
+struct PartName {
+    std::string original;
+    int index = 0;
+    int total = 0;
+};
+
+static bool ParsePartName(const std::string& name, PartName& out) {
+    const std::string marker = ".part";
+    size_t pos = name.rfind(marker);
+    if (pos == std::string::npos || pos == 0)
+        return false;
+    std::string rest = name.substr(pos + marker.size());
+    size_t ofPos = rest.find("of");
+    if (ofPos == std::string::npos || ofPos == 0)
+        return false;
+    std::string idxStr = rest.substr(0, ofPos);
+    std::string totStr = rest.substr(ofPos + 2);
+    if (idxStr.empty() || totStr.empty())
+        return false;
+    for (char c : idxStr) {
+        if (!isdigit((unsigned char)c)) return false;
+    }
+    for (char c : totStr) {
+        if (!isdigit((unsigned char)c)) return false;
+    }
+    out.original = name.substr(0, pos);
+    out.index = atoi(idxStr.c_str());
+    out.total = atoi(totStr.c_str());
+    return out.index > 0 && out.total > 0 && out.index <= out.total;
+}
+
+static bool ParseAttachments(const std::string& json, std::vector<AttachmentInfo>& out) {
+    size_t pos = 0;
+    while (true) {
+        size_t objStart = json.find('{', pos);
+        if (objStart == std::string::npos) break;
+        size_t objEnd = json.find('}', objStart);
+        if (objEnd == std::string::npos) break;
+        std::string obj = json.substr(objStart, objEnd - objStart + 1);
+        AttachmentInfo a;
+        a.id = JsonExtractString(obj, "id");
+        a.name = JsonExtractString(obj, "name");
+        a.url = JsonExtractString(obj, "url");
+        a.bytes = JsonExtractUint64(obj, "bytes");
+        if (!a.id.empty() && !a.name.empty())
+            out.push_back(a);
+        pos = objEnd + 1;
+    }
+    return !out.empty();
+}
+
+static bool ParseManifest(const std::string& desc,
+                          std::string& originalName,
+                          uint64_t& totalBytes,
+                          uint64_t& chunkBytes,
+                          int& parts) {
+    size_t p = desc.find(TRELLO_FILE_MANIFEST);
+    if (p == std::string::npos)
+        return false;
+    std::string json = desc.substr(p + strlen(TRELLO_FILE_MANIFEST));
+    originalName = JsonExtractString(json, "originalName");
+    totalBytes = JsonExtractUint64(json, "totalBytes");
+    chunkBytes = JsonExtractUint64(json, "chunkBytes");
+    parts = (int)JsonExtractUint64(json, "parts");
+    return !originalName.empty() && parts > 0;
+}
+
+static bool StreamResponseToHandle(HINTERNET hRequest, HANDLE hFile, uint64_t* outBytesWritten) {
+    DWORD bytesRead = 0;
+    uint64_t totalBytes = 0;
+    char buffer[8192];
+    while (WinHttpReadData(hRequest, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0) {
+        DWORD written = 0;
+        if (!WriteFile(hFile, buffer, bytesRead, &written, NULL) || written != bytesRead)
+            return false;
+        totalBytes += written;
+    }
+    if (outBytesWritten) *outBytesWritten = totalBytes;
+    return true;
+}
+
+static bool DownloadTrelloAttachment(const std::wstring& path,
+                                     HANDLE hOutFile,
+                                     uint64_t* outBytesWritten) {
+    if (outBytesWritten) *outBytesWritten = 0;
+
+    HINTERNET hSession = WinHttpOpen(L"TrelloAgent/1.0", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                     WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSession) return false;
+
+    HINTERNET hConnect = WinHttpConnect(hSession, L"api.trello.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!hConnect) {
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"GET", path.c_str(), NULL,
+                                            WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                            WINHTTP_FLAG_SECURE);
+    if (!hRequest) {
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    DWORD redirectPolicy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    WinHttpSetOption(hRequest, WINHTTP_OPTION_REDIRECT_POLICY, &redirectPolicy, sizeof(redirectPolicy));
+
+    std::wstring authHeader = TrelloOAuthHeader();
+    if (!WinHttpSendRequest(hRequest, authHeader.c_str(), (DWORD)-1, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(hRequest, NULL)) {
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    DWORD statusCode = 0;
+    DWORD dwSize = sizeof(statusCode);
+    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                        WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &dwSize, WINHTTP_NO_HEADER_INDEX);
+
+    if (statusCode == 200) {
+        bool ok = StreamResponseToHandle(hRequest, hOutFile, outBytesWritten);
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return ok;
+    }
+
+    if (statusCode != 302 && statusCode != 307) {
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    dwSize = 0;
+    WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                        NULL, &dwSize, WINHTTP_NO_HEADER_INDEX);
+    if (dwSize < sizeof(wchar_t))
+        dwSize = 8192 * sizeof(wchar_t);
+    std::vector<wchar_t> locationBuffer(dwSize / sizeof(wchar_t) + 1, 0);
+    DWORD locBufBytes = (DWORD)(locationBuffer.size() * sizeof(wchar_t));
+    if (!WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX,
+                             locationBuffer.data(), &locBufBytes, WINHTTP_NO_HEADER_INDEX)) {
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    URL_COMPONENTS urlComp{};
+    urlComp.dwStructSize = sizeof(URL_COMPONENTS);
+    wchar_t hostName[256] = {0};
+    wchar_t urlPath[4096] = {0};
+    wchar_t extraInfo[4096] = {0};
+    urlComp.lpszHostName = hostName;
+    urlComp.dwHostNameLength = sizeof(hostName) / sizeof(wchar_t);
+    urlComp.lpszUrlPath = urlPath;
+    urlComp.dwUrlPathLength = sizeof(urlPath) / sizeof(wchar_t);
+    urlComp.lpszExtraInfo = extraInfo;
+    urlComp.dwExtraInfoLength = sizeof(extraInfo) / sizeof(wchar_t);
+
+    if (!WinHttpCrackUrl(locationBuffer.data(), 0, 0, &urlComp)) {
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    INTERNET_PORT s3Port = urlComp.nPort ? urlComp.nPort : INTERNET_DEFAULT_HTTPS_PORT;
+    std::wstring s3Path = std::wstring(urlPath) + extraInfo;
+
+    HINTERNET hS3Connect = WinHttpConnect(hSession, hostName, s3Port, 0);
+    if (!hS3Connect) {
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    DWORD s3Flags = (urlComp.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
+    HINTERNET hS3Request = WinHttpOpenRequest(hS3Connect, L"GET", s3Path.c_str(), NULL,
+                                              WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, s3Flags);
+    if (!hS3Request) {
+        WinHttpCloseHandle(hS3Connect);
+        WinHttpCloseHandle(hRequest);
+        WinHttpCloseHandle(hConnect);
+        WinHttpCloseHandle(hSession);
+        return false;
+    }
+
+    bool ok = false;
+    if (WinHttpSendRequest(hS3Request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(hS3Request, NULL)) {
+        dwSize = sizeof(statusCode);
+        WinHttpQueryHeaders(hS3Request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &statusCode, &dwSize, WINHTTP_NO_HEADER_INDEX);
+        if (statusCode == 200)
+            ok = StreamResponseToHandle(hS3Request, hOutFile, outBytesWritten);
+    }
+
+    WinHttpCloseHandle(hS3Request);
+    WinHttpCloseHandle(hS3Connect);
+    WinHttpCloseHandle(hRequest);
+    WinHttpCloseHandle(hConnect);
+    WinHttpCloseHandle(hSession);
+    return ok;
+}
+
+bool DownloadCardFile(const std::string& cardId,
+                      const std::string& localSavePath,
+                      std::string& outErrorMessage)
+{
+    outErrorMessage.clear();
+    if (cardId.empty()) {
+        outErrorMessage = "Card id is empty.";
+        return false;
+    }
+
+    std::string attJson = HttpGet(L"api.trello.com",
+        BuildPath("/1/cards/" + cardId + "/attachments?fields=id,name,bytes,url").c_str());
+    if (attJson.empty()) {
+        outErrorMessage = "Could not list attachments on card.";
+        return false;
+    }
+
+    std::vector<AttachmentInfo> attachments;
+    if (!ParseAttachments(attJson, attachments)) {
+        outErrorMessage = "No attachments on card.";
+        return false;
+    }
+
+    std::string cardJson = HttpGet(L"api.trello.com",
+        BuildPath("/1/cards/" + cardId + "?fields=desc").c_str());
+    std::string desc = JsonExtractString(cardJson, "desc");
+
+    std::string manifestName;
+    uint64_t manifestTotal = 0;
+    uint64_t manifestChunk = 0;
+    int manifestParts = 0;
+    bool hasManifest = ParseManifest(desc, manifestName, manifestTotal, manifestChunk, manifestParts);
+
+    struct PartRef {
+        int index = 0;
+        int total = 0;
+        AttachmentInfo att;
+    };
+    std::vector<PartRef> parts;
+    for (const auto& a : attachments) {
+        PartName pn;
+        if (!ParsePartName(a.name, pn))
+            continue;
+        if (hasManifest && pn.original != manifestName)
+            continue;
+        parts.push_back({pn.index, pn.total, a});
+    }
+
+    std::vector<AttachmentInfo> ordered;
+
+    if (parts.empty() && hasManifest && manifestParts > 1) {
+        outErrorMessage = "Manifest says " + std::to_string(manifestParts) +
+                          " parts but no .partNNNofMMM attachment names were found.";
+        return false;
+    }
+
+    if (!parts.empty()) {
+        std::sort(parts.begin(), parts.end(),
+                  [](const PartRef& a, const PartRef& b) { return a.index < b.index; });
+        int expectedTotal = parts[0].total;
+
+        if ((int)parts.size() != expectedTotal) {
+            outErrorMessage = "Expected " + std::to_string(expectedTotal) +
+                              " parts, found " + std::to_string(parts.size()) + ".";
+            return false;
+        }
+        for (int i = 0; i < expectedTotal; ++i) {
+            if (parts[i].index != i + 1 || parts[i].total != expectedTotal) {
+                outErrorMessage = "Missing or mismatched part " + std::to_string(i + 1) +
+                                  " of " + std::to_string(expectedTotal) + ".";
+                return false;
+            }
+            ordered.push_back(parts[i].att);
+        }
+        if (hasManifest && manifestParts != expectedTotal) {
+            outErrorMessage = "Manifest part count does not match attachment names.";
+            return false;
+        }
+    } else {
+        for (const auto& a : attachments) {
+            if (a.name == "_manifest.json") continue;
+            ordered.push_back(a);
+            break;
+        }
+        if (ordered.empty()) {
+            outErrorMessage = "No file attachment found.";
+            return false;
+        }
+    }
+
+    std::string tempPath = localSavePath + ".download.tmp";
+    HANDLE hOutFile = CreateFileA(tempPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
+                                  NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hOutFile == INVALID_HANDLE_VALUE) {
+        outErrorMessage = "Cannot create output file. Error: " + std::to_string(GetLastError());
+        return false;
+    }
+
+    uint64_t totalWritten = 0;
+    bool downloadOk = true;
+    for (size_t i = 0; i < ordered.size(); ++i) {
+        std::string dlPath = "/1/cards/" + cardId + "/attachments/" + ordered[i].id +
+                             "/download/" + UrlEncodePathSegment(ordered[i].name);
+        std::wstring wDlPath(dlPath.begin(), dlPath.end());
+        uint64_t wrote = 0;
+        if (!DownloadTrelloAttachment(wDlPath, hOutFile, &wrote)) {
+            outErrorMessage = "Download failed for " + ordered[i].name + ".";
+            downloadOk = false;
+            break;
+        }
+        totalWritten += wrote;
+        if (i + 1 < ordered.size())
+            Sleep(150);
+    }
+
+    CloseHandle(hOutFile);
+    if (!downloadOk) {
+        DeleteFileA(tempPath.c_str());
+        return false;
+    }
+
+    if (hasManifest && manifestTotal > 0 && totalWritten != manifestTotal) {
+        outErrorMessage = "Size mismatch: wrote " + std::to_string(totalWritten) +
+                          " expected " + std::to_string(manifestTotal) + ".";
+        DeleteFileA(tempPath.c_str());
+        return false;
+    }
+
+    DeleteFileA(localSavePath.c_str());
+    if (!MoveFileA(tempPath.c_str(), localSavePath.c_str())) {
+        outErrorMessage = "Assembled file left at: " + tempPath;
+        return false;
+    }
+
+    return true;
+}

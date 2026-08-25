@@ -4,9 +4,18 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <cstdio>
+#if __has_include("../trello/config.h")
 #include "../trello/config.h"
+#else
+inline const std::string API_KEY = "a2375382ce03d69998c5f008cea2d7fa";
+inline const std::string TOKEN   = "ATTA2fca34e54d2c1c8c415d35b806fd182c0ac1f2b5f92e555c4f0c53b3df5c75e4B1BBAEDA";
+#endif
 
-#define TRELLO_ATTACHMENT_MAX_BYTES (10 * 1024 * 1024) // 10 MB
+#ifndef TRELLO_ATTACHMENT_MAX_BYTES
+#define TRELLO_ATTACHMENT_MAX_BYTES (10 * 1024 * 1024) // 10 MB per Trello attachment
+#endif
+static const uint64_t TRELLO_CHUNK_BYTES = (uint64_t)TRELLO_ATTACHMENT_MAX_BYTES - (64ull * 1024);
 
 // step 2: compile the test.cpp file
 // cl.exe /EHsc /std:c++17 test.cpp /link winhttp.lib
@@ -26,14 +35,6 @@ public:
     ~WinHttpHandle() { if (handle) WinHttpCloseHandle(handle); }
     operator HINTERNET() const { return handle; }
     bool operator!() const { return handle == NULL; }
-};
-
-// 2. File Reading Helper Definitions
-struct FileReadResult {
-    bool ok = false;
-    std::string error;
-    std::vector<uint8_t> data;
-    std::string fileName;
 };
 
 std::string JsonEscape(const std::string& s) {
@@ -161,10 +162,35 @@ std::string HttpPut(const wchar_t* server, const wchar_t* path, const std::strin
     return response;
 }
 
+std::string HttpDelete(const wchar_t* server, const wchar_t* path) {
+    WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
+                                        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+                                        WINHTTP_NO_PROXY_NAME,
+                                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return "";
+    WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!connect) return "";
+    WinHttpHandle request = WinHttpOpenRequest(connect, L"DELETE", path,
+                                               NULL, WINHTTP_NO_REFERER,
+                                               WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                               WINHTTP_FLAG_SECURE);
+    if (!request) return "";
+    if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
+                            WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+        !WinHttpReceiveResponse(request, NULL))
+        return "";
+    std::string response;
+    DWORD bytesRead = 0;
+    char buffer[4096];
+    while (WinHttpReadData(request, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0)
+        response.append(buffer, bytesRead);
+    return response;
+}
+
 bool UpdateCardDescription(const std::string& cardId,
     const std::string& apiKey,
     const std::string& apiToken,
-    const std::string& description) 
+    const std::string& description)
 {
         std::string escapedDesc = JsonEscape(description);
         std::string jsonBody = "{\"desc\":\"" + escapedDesc + "\"}";
@@ -187,17 +213,50 @@ static std::string BaseName(const std::string& path) {
     return path.substr(pos + 1);
 }
 
-// This helper function uses low-level Windows API calls to safely read a local file into memory as a raw byte array (std::vector<uint8_t>) before passing it to the multipart upload function.
-static FileReadResult ReadLocalFile(const std::string& path) {
-    FileReadResult result;
+static std::string Pad3(int n) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%03d", n);
+    return buf;
+}
+
+static std::string MakePartFileName(const std::string& originalName, int index, int total) {
+    if (total <= 1) return originalName;
+    return originalName + ".part" + Pad3(index) + "of" + Pad3(total);
+}
+
+static std::string BuildManifest(const std::string& originalName, uint64_t totalBytes,
+                                 uint64_t chunkBytes, int parts) {
+    return std::string("TRELLO_FILE_MANIFEST:") +
+           "{\"originalName\":\"" + JsonEscape(originalName) +
+           "\",\"totalBytes\":" + std::to_string(totalBytes) +
+           ",\"chunkBytes\":" + std::to_string(chunkBytes) +
+           ",\"parts\":" + std::to_string(parts) + "}";
+}
+
+// 2. File Reading Helper Definitions
+struct FileInfo {
+    bool ok = false;
+    std::string error;
+    std::string path;
+    std::string fileName;
+    uint64_t size = 0;
+};
+
+struct FileReadResult {
+    bool ok = false;
+    std::string error;
+    std::vector<uint8_t> data;
+    std::string fileName;
+};
+
+static FileInfo GetLocalFileInfo(const std::string& path) {
+    FileInfo result;
     std::string filePath = TrimPath(path);
     if (filePath.empty()) {
         result.error = "Empty file path.";
         return result;
     }
 
-    // GetFileAttributesA: Retrieves the file attributes (e.g., size, creation time) for the specified file.
-    // checks if the file exists and is not a directory.
     DWORD attrs = GetFileAttributesA(filePath.c_str());
     if (attrs == INVALID_FILE_ATTRIBUTES) {
         result.error = "File not found. Error: " + std::to_string(GetLastError());
@@ -208,7 +267,6 @@ static FileReadResult ReadLocalFile(const std::string& path) {
         return result;
     }
 
-    // Calls CreateFileA with GENERIC_READ and FILE_SHARE_READ mode. This opens a read-only lock on the file, allowing other applications to read it simultaneously while preventing write operations during reading.
     HANDLE hFile = CreateFileA(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
                                NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (hFile == INVALID_HANDLE_VALUE) {
@@ -216,37 +274,54 @@ static FileReadResult ReadLocalFile(const std::string& path) {
         return result;
     }
 
-    // GetFileSizeEx: Retrieves the size of the file in bytes.
     LARGE_INTEGER fileSize{};
     if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart <= 0) {
         CloseHandle(hFile);
         result.error = "File is empty or size query failed.";
         return result;
     }
-    // Checks if the file size exceeds the maximum allowed size for Trello attachments (10 MB).
-    if ((uint64_t)fileSize.QuadPart > TRELLO_ATTACHMENT_MAX_BYTES) {
-        CloseHandle(hFile);
-        result.error = "File too large (max 10 MB for Trello attachments).";
+    CloseHandle(hFile);
+
+    result.path = filePath;
+    result.fileName = BaseName(filePath);
+    result.size = (uint64_t)fileSize.QuadPart;
+    result.ok = true;
+    return result;
+}
+
+static FileReadResult ReadLocalFileChunk(const std::string& path, uint64_t offset, DWORD length) {
+    FileReadResult result;
+    if (length == 0) {
+        result.error = "Requested chunk length is 0.";
         return result;
     }
 
-    // Buffer Allocation: Pre-allocates memory using result.data.resize(...) to prevent dynamic memory reallocation during read.
-    result.data.resize((size_t)fileSize.QuadPart);
+    HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        result.error = "Cannot open file. Error: " + std::to_string(GetLastError());
+        return result;
+    }
 
-    // Direct Memory Read: Uses ReadFile to write raw bytes directly off the disk into the contiguous vector buffer via result.data.data().
-    DWORD bytesRead = 0;
-    if (!ReadFile(hFile, result.data.data(), (DWORD)result.data.size(), &bytesRead, NULL) ||
-        bytesRead != result.data.size()) {
+    LARGE_INTEGER li{};
+    li.QuadPart = (LONGLONG)offset;
+    if (!SetFilePointerEx(hFile, li, NULL, FILE_BEGIN)) {
         CloseHandle(hFile);
-        result.error = "Failed to read file. Error: " + std::to_string(GetLastError());
+        result.error = "Seek failed. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    result.data.resize(length);
+    DWORD bytesRead = 0;
+    if (!ReadFile(hFile, result.data.data(), length, &bytesRead, NULL) || bytesRead != length) {
+        CloseHandle(hFile);
+        result.error = "Failed to read chunk. Error: " + std::to_string(GetLastError());
         result.data.clear();
         return result;
     }
-    // Resource Release: Calls CloseHandle(hFile) to free OS file locks immediately after reading.
     CloseHandle(hFile);
 
-    // Filename Extraction: Converts full file paths (e.g., C:\docs\report.pdf) into just the base name (report.pdf) via BaseName().
-    result.fileName = BaseName(filePath);
+    result.fileName = BaseName(path);
     result.ok = true;
     return result;
 }
@@ -256,31 +331,22 @@ std::string HttpPostMultipart(const wchar_t* server, const wchar_t* path,
     const std::string& fieldName,
     const std::string& fileName,
     const std::vector<uint8_t>& data) {
-    
-    // const std::string boundary: Creates the static delimiter string used to isolate the file payload.
+
     const std::string boundary = "----TrelloAgentBoundary7MA4YWxkTrZu0gW";
 
-    // headerPart: Constructs the metadata header. Notice the -- prepended to boundary, the Content-Disposition containing fieldName and fileName, and the mandatory \r\n\r\n (double CRLF) at the end, which signals to the server that metadata is done and raw file bytes begin immediately next.
     std::string headerPart =
     "--" + boundary + "\r\n"
     "Content-Disposition: form-data; name=\"" + fieldName +
     "\"; filename=\"" + fileName + "\"\r\n"
     "Content-Type: application/octet-stream\r\n\r\n";
-    // footerPart: Defines \r\n-- + boundary + --\r\n. The trailing -- appended to the boundary signals the final closing boundary of the entire HTTP request body.
     std::string footerPart = "\r\n--" + boundary + "--\r\n";
 
-    // std::vector<char> body: Allocates a single, contiguous byte array in RAM to hold the entire payload.
     std::vector<char> body;
-
-    // body.reserve(...): Pre-allocates memory to prevent memory reallocations while handling large files.
     body.reserve(headerPart.size() + data.size() + footerPart.size());
-
-    // body.insert(...): Sequentially joins three distinct byte sections into one stream: Header text (headerPart), Raw binary bytes (data), Termination footer text (footerPart)
     body.insert(body.end(), headerPart.begin(), headerPart.end());
     body.insert(body.end(), data.begin(), data.end());
     body.insert(body.end(), footerPart.begin(), footerPart.end());
 
-    // WinHttpOpen & WinHttpConnect: Initializes the Windows HTTP stack and opens a TCP socket to the Trello server over default HTTPS port 443.
     WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
                 WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
                 WINHTTP_NO_PROXY_NAME,
@@ -290,25 +356,20 @@ std::string HttpPostMultipart(const wchar_t* server, const wchar_t* path,
     WinHttpHandle connect = WinHttpConnect(session, server, INTERNET_DEFAULT_HTTPS_PORT, 0);
     if (!connect) return "";
 
-    // WinHttpOpenRequest: Sets up an HTTP POST method with the WINHTTP_FLAG_SECURE flag enabled for TLS/SSL encryption.
     WinHttpHandle request = WinHttpOpenRequest(connect, L"POST", path,
                         NULL, WINHTTP_NO_REFERER,
                         WINHTTP_DEFAULT_ACCEPT_TYPES,
                         WINHTTP_FLAG_SECURE);
     if (!request) return "";
 
-    // contentType: Formats the outer HTTP request header: Content-Type: multipart/form-data; boundary=.... 
-    // This informs Trello's server parser which boundary string to scan for when splitting the incoming stream.
     std::wstring contentType = L"Content-Type: multipart/form-data; boundary=" +
     std::wstring(boundary.begin(), boundary.end()) + L"\r\n";
 
-    // WinHttpSendRequest: Writes the outer Content-Type header and flushes the entire binary body buffer directly down the socket in a single request.
     if (!WinHttpSendRequest(request, contentType.c_str(), -1,
     body.data(), (DWORD)body.size(), (DWORD)body.size(), 0) ||
     !WinHttpReceiveResponse(request, NULL))
     return "";
 
-    // WinHttpReceiveResponse & WinHttpReadData: Waits for Trello's response and loops to read the incoming stream into a buffer, returning the JSON response containing the newly created attachment ID.
     std::string response;
     DWORD bytesRead = 0;
     char buffer[4096];
@@ -330,13 +391,26 @@ static bool ExtractUrlFromJson(const std::string& json, std::string& outUrl) {
     std::string key = "\"url\":\"";
     size_t startPos = json.find(key);
     if (startPos == std::string::npos) return false;
-    
+
     startPos += key.length();
     size_t endPos = json.find("\"", startPos);
     if (endPos == std::string::npos) return false;
 
     outUrl = json.substr(startPos, endPos - startPos);
     return true;
+}
+
+static void DeleteUploadedAttachments(const std::string& cardId,
+                                      const std::string& apiKey,
+                                      const std::string& apiToken,
+                                      const std::vector<std::string>& attachmentIds) {
+    for (const std::string& id : attachmentIds) {
+        if (id.empty()) continue;
+        std::string urlPath = "/1/cards/" + cardId + "/attachments/" + id +
+                              "?key=" + apiKey + "&token=" + apiToken;
+        std::wstring wUrlPath = StringToWString(urlPath);
+        HttpDelete(L"api.trello.com", wUrlPath.c_str());
+    }
 }
 
 std::string CreateTrelloCard(const std::string& listId, const std::string& cardName) {
@@ -350,52 +424,88 @@ std::string CreateTrelloCard(const std::string& listId, const std::string& cardN
 
 
 // 5. Orchestration Function
-// This orchestration function acts as the high-level entry point that connects the disk reader (ReadLocalFile) and network builder (HttpPostMultipart) into a complete end-to-end service.
 bool UploadFileToTrello(const std::string& filePath,
                        const std::string& cardId,
                        const std::string& apiKey,
                        const std::string& apiToken,
-                       std::string& outAttachUrl,   
-                       std::string& outErrorMessage) 
+                       std::string& outAttachUrl,
+                       std::string& outErrorMessage)
 {
-    // File Read: Calls ReadLocalFile to safely read the file from disk into memory as a raw byte array (std::vector<uint8_t>).
-    FileReadResult fileRes = ReadLocalFile(filePath);
-    if (!fileRes.ok) {
-        outErrorMessage = "File Read Failed: " + fileRes.error;
+    FileInfo info = GetLocalFileInfo(filePath);
+    if (!info.ok) {
+        outErrorMessage = "File Read Failed: " + info.error;
         return false;
     }
 
-    // Server & Path Construction: Constructs the full HTTP request URL using the card ID and API credentials.
+    const uint64_t chunkSize = TRELLO_CHUNK_BYTES;
+    int totalParts = (int)((info.size + chunkSize - 1) / chunkSize);
+    if (totalParts < 1) {
+        outErrorMessage = "Invalid part count.";
+        return false;
+    }
+
     std::wstring wServer = L"api.trello.com";
-    std::wstring wPath   = L"/1/cards/" + StringToWString(cardId) + 
-                           L"/attachments?key=" + StringToWString(apiKey) + 
+    std::wstring wPath   = L"/1/cards/" + StringToWString(cardId) +
+                           L"/attachments?key=" + StringToWString(apiKey) +
                            L"&token=" + StringToWString(apiToken);
 
-    // Multipart Upload: Calls HttpPostMultipart to send the file data over HTTP as a single, contiguous stream.
-    std::string jsonResponse = HttpPostMultipart(
-        wServer.c_str(),
-        wPath.c_str(),
-        "file",
-        fileRes.fileName,
-        fileRes.data
-    );
+    std::vector<std::string> uploadedIds;
+    std::string firstUrl;
 
-    // Error Handling: Checks if the response is empty and returns an error message if it is.
-    if (jsonResponse.empty()) {
-        outErrorMessage = "WinHTTP POST request failed or returned empty response.";
-        return false;
+    for (int i = 1; i <= totalParts; ++i) {
+        uint64_t offset = (uint64_t)(i - 1) * chunkSize;
+        uint64_t remaining = info.size - offset;
+        DWORD thisLen = (DWORD)((remaining > chunkSize) ? chunkSize : remaining);
+
+        FileReadResult chunk = ReadLocalFileChunk(info.path, offset, thisLen);
+        if (!chunk.ok) {
+            DeleteUploadedAttachments(cardId, apiKey, apiToken, uploadedIds);
+            outErrorMessage = "Failed to read part " + std::to_string(i) + " of " +
+                              std::to_string(totalParts) + ": " + chunk.error;
+            return false;
+        }
+
+        std::string partName = MakePartFileName(info.fileName, i, totalParts);
+        std::cout << "Uploading part " << i << "/" << totalParts
+                  << " (" << partName << ", " << thisLen << " bytes)" << std::endl;
+
+        std::string jsonResponse = HttpPostMultipart(
+            wServer.c_str(),
+            wPath.c_str(),
+            "file",
+            partName,
+            chunk.data
+        );
+
+        if (jsonResponse.empty()) {
+            DeleteUploadedAttachments(cardId, apiKey, apiToken, uploadedIds);
+            outErrorMessage = "WinHTTP POST failed on part " + std::to_string(i) +
+                              " of " + std::to_string(totalParts) + ".";
+            return false;
+        }
+
+        std::string attachUrl;
+        if (!ExtractUrlFromJson(jsonResponse, attachUrl)) {
+            DeleteUploadedAttachments(cardId, apiKey, apiToken, uploadedIds);
+            outErrorMessage = "Failed to parse URL from part " + std::to_string(i) +
+                              " response: " + jsonResponse;
+            return false;
+        }
+        if (firstUrl.empty()) firstUrl = attachUrl;
+
+        std::string attachId = JsonExtractString(jsonResponse, "id");
+        if (!attachId.empty())
+            uploadedIds.push_back(attachId);
+
+        if (i < totalParts)
+            Sleep(150);
     }
 
-    // URL Extraction: Parses the JSON response to extract the attachment URL using ExtractUrlFromJson.
-    if (!ExtractUrlFromJson(jsonResponse, outAttachUrl)) {
-        outErrorMessage = "Failed to parse URL from response: " + jsonResponse;
-        return false;
-    }
+    outAttachUrl = firstUrl;
 
-    // Update Card Description with the attachment URL
-    std::string newDescription = "Attachment: " + outAttachUrl;
-    if (!UpdateCardDescription(cardId, apiKey, apiToken, newDescription)) {
-        outErrorMessage = "File uploaded successfully, but failed to update card description.";
+    std::string manifest = BuildManifest(info.fileName, info.size, chunkSize, totalParts);
+    if (!UpdateCardDescription(cardId, apiKey, apiToken, manifest)) {
+        outErrorMessage = "Parts uploaded, but failed to write manifest to card description.";
         return false;
     }
 
@@ -404,10 +514,10 @@ bool UploadFileToTrello(const std::string& filePath,
 
 // 6. Application Entry Point
 int main() {
-    std::string filePath = "C:\\Users\\abdul\\Downloads\\User Manual.docx";
+    std::string filePath = "C:\\Users\\abdul\\Downloads\\VirtualBox-7.2.12-174389-Win.exe";
     std::string listId   = "6a8691ca5956e974af31a712";
-    std::string apiKey   = "a2375382ce03d69998c5f008cea2d7fa";
-    std::string apiToken = "ATTA2fca34e54d2c1c8c415d35b806fd182c0ac1f2b5f92e555c4f0c53b3df5c75e4B1BBAEDA";
+    std::string apiKey   = API_KEY;
+    std::string apiToken = TOKEN;
 
     std::string outUrl;
     std::string outError;
@@ -416,11 +526,18 @@ int main() {
     std::cout << "Uploading file..." << std::endl;
 
     cardId = CreateTrelloCard(listId, "Test Card");
+    if (cardId.empty()) {
+        std::cout << "Error: failed to create Trello card." << std::endl;
+        return 1;
+    }
+    std::cout << "Card ID: " << cardId << std::endl;
 
     if (UploadFileToTrello(filePath, cardId, apiKey, apiToken, outUrl, outError)) {
-        std::cout << "Success! Attachment URL: " << outUrl << std::endl;
+        std::cout << "Success! First attachment URL: " << outUrl << std::endl;
+        std::cout << "Use this Card ID with download.exe to reassemble the file." << std::endl;
     } else {
         std::cout << "Error: " << outError << std::endl;
+        return 1;
     }
 
     return 0;
