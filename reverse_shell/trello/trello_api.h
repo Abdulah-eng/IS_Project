@@ -8,6 +8,10 @@
 std::string  UrlEncode(const std::string& value);
 std::wstring BuildPath(const std::string& endpoint);
 
+// Trello card titles are capped; keep upload/download command labels in sync.
+std::string TruncateCardName(const std::string& name);
+bool UploadResultNameMatches(const std::string& cardName, const std::string& uploadCmd);
+
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName);
 std::string CreateTrelloCard(const std::string& listId, const std::string& cardName);
 std::string PostResults(const std::string& command, const std::string& result, const std::string& listId);

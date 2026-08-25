@@ -36,6 +36,24 @@ std::wstring BuildPath(const std::string& endpoint) {
     return std::wstring(full.begin(), full.end());
 }
 
+std::string TruncateCardName(const std::string& name) {
+    return name.substr(0, name.size() > 50 ? 50 : name.size());
+}
+
+bool UploadResultNameMatches(const std::string& cardName, const std::string& uploadCmd) {
+    std::string name = UnescapeJson(cardName);
+    if (name.rfind("upload ", 0) != 0) return false;
+
+    std::string expected = TruncateCardName(uploadCmd);
+    if (name == expected) return true;
+
+    // Trello may store a shorter title than our local substr(0,50), especially
+    // when backslashes were double-escaped before the card was created.
+    if (name.size() <= expected.size())
+        return expected.compare(0, name.size(), name) == 0;
+    return name.compare(0, expected.size(), expected) == 0;
+}
+
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName) {
     std::string escapedName = JsonEscape(listName);
     std::cout << "[*] Creating Trello list: " << escapedName << std::endl;
@@ -74,7 +92,7 @@ std::string PostResults(const std::string& command, const std::string& result, c
 
     std::string jsonBody =
         "{\"idList\":\"" + JsonEscape(listId) +
-        "\",\"name\":\"" + JsonEscape(command.substr(0, 50)) +
+        "\",\"name\":\"" + JsonEscape(TruncateCardName(command)) +
         "\",\"desc\":\"" + JsonEscape(safeResult) + "\"}";
 
     std::string urlPath = "/1/cards?key=" + API_KEY + "&token=" + TOKEN;
@@ -111,13 +129,28 @@ bool FetchSingleResultForTarget(const std::string& resListId, std::string& comma
 
     if (cardIds.empty()) return false;
 
-    command = UnescapeJson(cardNames[0]);
-    output  = UnescapeJson(cardDescs[0]);
+    size_t count = cardIds.size();
+    if (cardNames.size() < count) count = cardNames.size();
+    if (cardDescs.size() < count) count = cardDescs.size();
 
-    std::string deletePath = "/1/cards/" + cardIds[0];
-    std::wstring wDeletePath = BuildPath(deletePath);
-    HttpDelete(L"api.trello.com", wDeletePath.c_str());
-    return true;
+    for (size_t i = 0; i < count; ++i) {
+        std::string desc = UnescapeJson(cardDescs[i]);
+        if (desc.rfind("TRELLO_FILE_MANIFEST:", 0) == 0 ||
+            desc.rfind("https://", 0) == 0 ||
+            desc.rfind("http://", 0) == 0) {
+            continue;
+        }
+
+        command = UnescapeJson(cardNames[i]);
+        output  = desc;
+
+        std::string deletePath = "/1/cards/" + cardIds[i];
+        std::wstring wDeletePath = BuildPath(deletePath);
+        HttpDelete(L"api.trello.com", wDeletePath.c_str());
+        return true;
+    }
+
+    return false;
 }
 
 bool FetchAllResultsForTarget(const std::string& resListId) {
@@ -164,7 +197,7 @@ void DeleteCardByNameInList(const std::string& listId, const std::string& cardNa
 }
 
 std::string CreateTrelloCard(const std::string& listId, const std::string& cardName) {
-    std::string escapedName = JsonEscape(cardName);
+    std::string escapedName = JsonEscape(TruncateCardName(cardName));
     std::string jsonBody = "{\"name\":\"" + escapedName + "\",\"idList\":\"" + listId + "\"}";
     std::string urlPath = "/1/cards?key=" + API_KEY + "&token=" + TOKEN;
     std::wstring wUrlPath(urlPath.begin(), urlPath.end());

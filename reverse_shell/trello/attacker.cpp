@@ -398,24 +398,25 @@ void RunInteractiveSession(const std::string& targetKey,
 
         if (cmd.rfind("upload ", 0) == 0) {
             std::string cmdCardId = PostCommandToTarget(cmdListId, cmd);
-            std::string expectedCardName = cmd.substr(0, cmd.size() > 50 ? 50 : cmd.size());
 
             std::string manifestDesc;
             std::string resultCardId;
             bool uploadFailed = false;
             auto deadline = std::chrono::steady_clock::now() +
-                            std::chrono::seconds(pollIntervalSecs * 6 + 30);
+                            std::chrono::seconds(pollIntervalSecs * 5 + 20);
             while (std::chrono::steady_clock::now() < deadline) {
-                std::string listPath = "/1/lists/" + resListId + "/cards?filter=open&attachments=true";
+                std::string listPath = "/1/lists/" + resListId + "/cards?filter=open";
                 std::string cardsJson = HttpGet(L"api.trello.com", BuildPath(listPath).c_str());
                 auto names = JsonExtractArrayStrings(cardsJson, "name");
                 auto descs = JsonExtractArrayStrings(cardsJson, "desc");
                 auto cardIds = JsonExtractArrayStrings(cardsJson, "id");
-                for (size_t i = 0; i < names.size(); ++i) {
-                    if (names[i] != expectedCardName) continue;
+                size_t count = names.size();
+                if (descs.size() < count) count = descs.size();
+                if (cardIds.size() < count) count = cardIds.size();
+                for (size_t i = 0; i < count; ++i) {
+                    if (!UploadResultNameMatches(names[i], cmd)) continue;
 
                     std::string desc = UnescapeJson(descs[i]);
-                    std::cout << "desc: " << desc << std::endl;
                     if (desc.rfind("TRELLO_FILE_MANIFEST:", 0) == 0) {
                         manifestDesc = desc;
                         resultCardId = cardIds[i];
