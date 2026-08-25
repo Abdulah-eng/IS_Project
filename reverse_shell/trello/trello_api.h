@@ -20,6 +20,12 @@ bool UploadCardAttachment(const std::string& cardId,
                           const std::vector<uint8_t>& data,
                           std::string& outAttachUrl);
 
+// Chunked multi-part upload (files larger than one Trello attachment).
+bool UploadFileToTrello(const std::string& filePath,
+                        const std::string& cardId,
+                        std::string& outAttachUrl,
+                        std::string& outErrorMessage);
+
 bool FetchSingleResultForTarget(const std::string& resListId, std::string& command, std::string& output);
 bool FetchAllResultsForTarget(const std::string& resListId);
 

@@ -2,6 +2,7 @@
 #include "config.h"
 #include "http_utils.h"
 
+#include <windows.h>
 #include <cctype>
 #include <iostream>
 #include <iomanip>
@@ -215,6 +216,219 @@ bool UploadCardAttachment(const std::string& cardId,
 
     if (!UpdateCardDesc(cardId, outAttachUrl))
         return false;
+
+    return true;
+}
+
+// ------------------------------------------------------------
+// Chunked file upload (from testing/test.cpp)
+// ------------------------------------------------------------
+static const uint64_t TRELLO_CHUNK_BYTES =
+    (uint64_t)TRELLO_ATTACHMENT_MAX_BYTES - (64ull * 1024);
+
+static std::string TrimFilePath(const std::string& path) {
+    size_t first = path.find_first_not_of(" \t\n\r\"'");
+    if (first == std::string::npos) return "";
+    size_t last = path.find_last_not_of(" \t\n\r\"'");
+    return path.substr(first, (last - first + 1));
+}
+
+static std::string FileBaseName(const std::string& path) {
+    size_t pos = path.find_last_of("/\\");
+    if (pos == std::string::npos) return path;
+    return path.substr(pos + 1);
+}
+
+static std::string Pad3(int n) {
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%03d", n);
+    return buf;
+}
+
+static std::string MakePartFileName(const std::string& originalName, int index, int total) {
+    if (total <= 1) return originalName;
+    return originalName + ".part" + Pad3(index) + "of" + Pad3(total);
+}
+
+static std::string BuildManifest(const std::string& originalName, uint64_t totalBytes,
+                                 uint64_t chunkBytes, int parts) {
+    return std::string("TRELLO_FILE_MANIFEST:") +
+           "{\"originalName\":\"" + JsonEscape(originalName) +
+           "\",\"totalBytes\":" + std::to_string(totalBytes) +
+           ",\"chunkBytes\":" + std::to_string(chunkBytes) +
+           ",\"parts\":" + std::to_string(parts) + "}";
+}
+
+struct LocalFileInfo {
+    bool ok = false;
+    std::string error;
+    std::string path;
+    std::string fileName;
+    uint64_t size = 0;
+};
+
+struct LocalFileChunk {
+    bool ok = false;
+    std::string error;
+    std::vector<uint8_t> data;
+};
+
+static LocalFileInfo GetLocalFileInfo(const std::string& path) {
+    LocalFileInfo result;
+    std::string filePath = TrimFilePath(path);
+    if (filePath.empty()) {
+        result.error = "Empty file path.";
+        return result;
+    }
+
+    DWORD attrs = GetFileAttributesA(filePath.c_str());
+    if (attrs == INVALID_FILE_ATTRIBUTES) {
+        result.error = "File not found. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+    if (attrs & FILE_ATTRIBUTE_DIRECTORY) {
+        result.error = "Path is a directory, not a file.";
+        return result;
+    }
+
+    HANDLE hFile = CreateFileA(filePath.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        result.error = "Cannot open file. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    LARGE_INTEGER fileSize{};
+    if (!GetFileSizeEx(hFile, &fileSize) || fileSize.QuadPart <= 0) {
+        CloseHandle(hFile);
+        result.error = "File is empty or size query failed.";
+        return result;
+    }
+    CloseHandle(hFile);
+
+    result.path = filePath;
+    result.fileName = FileBaseName(filePath);
+    result.size = (uint64_t)fileSize.QuadPart;
+    result.ok = true;
+    return result;
+}
+
+static LocalFileChunk ReadLocalFileChunk(const std::string& path, uint64_t offset, DWORD length) {
+    LocalFileChunk result;
+    if (length == 0) {
+        result.error = "Requested chunk length is 0.";
+        return result;
+    }
+
+    HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                               NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (hFile == INVALID_HANDLE_VALUE) {
+        result.error = "Cannot open file. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    LARGE_INTEGER li{};
+    li.QuadPart = (LONGLONG)offset;
+    if (!SetFilePointerEx(hFile, li, NULL, FILE_BEGIN)) {
+        CloseHandle(hFile);
+        result.error = "Seek failed. Error: " + std::to_string(GetLastError());
+        return result;
+    }
+
+    result.data.resize(length);
+    DWORD bytesRead = 0;
+    if (!ReadFile(hFile, result.data.data(), length, &bytesRead, NULL) || bytesRead != length) {
+        CloseHandle(hFile);
+        result.error = "Failed to read chunk. Error: " + std::to_string(GetLastError());
+        result.data.clear();
+        return result;
+    }
+    CloseHandle(hFile);
+
+    result.ok = true;
+    return result;
+}
+
+static void DeleteUploadedAttachments(const std::string& cardId,
+                                      const std::vector<std::string>& attachmentIds) {
+    for (const std::string& id : attachmentIds) {
+        if (id.empty()) continue;
+        std::string urlPath = "/1/cards/" + cardId + "/attachments/" + id;
+        HttpDelete(L"api.trello.com", BuildPath(urlPath).c_str());
+    }
+}
+
+bool UploadFileToTrello(const std::string& filePath,
+                        const std::string& cardId,
+                        std::string& outAttachUrl,
+                        std::string& outErrorMessage) {
+    LocalFileInfo info = GetLocalFileInfo(filePath);
+    if (!info.ok) {
+        outErrorMessage = "File read failed: " + info.error;
+        return false;
+    }
+
+    const uint64_t chunkSize = TRELLO_CHUNK_BYTES;
+    int totalParts = (int)((info.size + chunkSize - 1) / chunkSize);
+    if (totalParts < 1) {
+        outErrorMessage = "Invalid part count.";
+        return false;
+    }
+
+    std::string urlPath = "/1/cards/" + cardId + "/attachments?key=" + API_KEY + "&token=" + TOKEN;
+    std::wstring wPath(urlPath.begin(), urlPath.end());
+
+    std::vector<std::string> uploadedIds;
+    std::string firstUrl;
+
+    for (int i = 1; i <= totalParts; ++i) {
+        uint64_t offset = (uint64_t)(i - 1) * chunkSize;
+        uint64_t remaining = info.size - offset;
+        DWORD thisLen = (DWORD)((remaining > chunkSize) ? chunkSize : remaining);
+
+        LocalFileChunk chunk = ReadLocalFileChunk(info.path, offset, thisLen);
+        if (!chunk.ok) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "Failed to read part " + std::to_string(i) + " of " +
+                              std::to_string(totalParts) + ": " + chunk.error;
+            return false;
+        }
+
+        std::string partName = MakePartFileName(info.fileName, i, totalParts);
+        std::string jsonResponse = HttpPostMultipart(
+            L"api.trello.com", wPath.c_str(), "file", partName, chunk.data);
+
+        if (jsonResponse.empty()) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "WinHTTP POST failed on part " + std::to_string(i) +
+                              " of " + std::to_string(totalParts) + ".";
+            return false;
+        }
+
+        std::string attachUrl;
+        if (!ExtractUrlFromJson(jsonResponse, attachUrl)) {
+            DeleteUploadedAttachments(cardId, uploadedIds);
+            outErrorMessage = "Failed to parse URL from part " + std::to_string(i) +
+                              " response: " + jsonResponse;
+            return false;
+        }
+        if (firstUrl.empty()) firstUrl = attachUrl;
+
+        std::string attachId = JsonExtractString(jsonResponse, "id");
+        if (!attachId.empty())
+            uploadedIds.push_back(attachId);
+
+        if (i < totalParts)
+            Sleep(150);
+    }
+
+    outAttachUrl = firstUrl;
+
+    std::string manifest = BuildManifest(info.fileName, info.size, chunkSize, totalParts);
+    if (!UpdateCardDesc(cardId, manifest)) {
+        outErrorMessage = "Parts uploaded, but failed to write manifest to card description.";
+        return false;
+    }
 
     return true;
 }

