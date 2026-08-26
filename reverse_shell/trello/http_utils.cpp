@@ -3,6 +3,7 @@
 #include <sstream>
 #include <iomanip>
 #include <cstdio>
+#include <cctype>
 
 std::string HttpGet(const wchar_t* server, const wchar_t* path) {
     WinHttpHandle session = WinHttpOpen(L"TrelloAgent/1.0",
@@ -217,6 +218,24 @@ std::string JsonExtractString(const std::string& json, const std::string& key) {
         }
     }
     return UnescapeJson(value);
+}
+
+uint64_t JsonExtractUint64(const std::string& json, const std::string& key) {
+    std::string search = "\"" + key + "\":";
+    size_t start = json.find(search);
+    if (start == std::string::npos)
+        return 0;
+    start += search.length();
+    while (start < json.size() && (json[start] == ' ' || json[start] == '\t'))
+        ++start;
+    uint64_t v = 0;
+    bool any = false;
+    while (start < json.size() && isdigit((unsigned char)json[start])) {
+        any = true;
+        v = v * 10 + (uint64_t)(json[start] - '0');
+        ++start;
+    }
+    return any ? v : 0;
 }
 
 std::vector<std::string> JsonExtractArrayStrings(const std::string& json, const std::string& key) {

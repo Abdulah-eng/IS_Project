@@ -28,6 +28,7 @@ std::string HttpPostMultipart(const wchar_t* server, const wchar_t* path,
 std::string UnescapeJson(const std::string& s);
 std::string JsonEscape(const std::string& s);
 std::string JsonExtractString(const std::string& json, const std::string& key);
+uint64_t    JsonExtractUint64(const std::string& json, const std::string& key);
 std::vector<std::string> JsonExtractArrayStrings(const std::string& json, const std::string& key);
 
 time_t      ParseTrelloDate(const std::string& dateStr);

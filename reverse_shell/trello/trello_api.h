@@ -30,6 +30,11 @@ bool UploadFileToTrello(const std::string& filePath,
                         std::string& outAttachUrl,
                         std::string& outErrorMessage);
 
+// Download + reassemble chunked attachments from a card onto the local disk.
+bool DownloadCardFile(const std::string& cardId,
+                      const std::string& localSavePath,
+                      std::string& outErrorMessage);
+
 bool FetchSingleResultForTarget(const std::string& resListId, std::string& command, std::string& output);
 bool FetchAllResultsForTarget(const std::string& resListId);
 
