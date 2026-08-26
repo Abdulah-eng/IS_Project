@@ -19,11 +19,6 @@ std::string PostCommandToTarget(const std::string& cmdListId, const std::string&
 void        DeleteCommandCard(const std::string& cardId);
 
 bool UpdateCardDesc(const std::string& cardId, const std::string& description);
-bool UploadCardAttachment(const std::string& cardId,
-                          const std::string& fileName,
-                          const std::vector<uint8_t>& data,
-                          std::string& outAttachUrl);
-
 // Chunked multi-part upload (files larger than one Trello attachment).
 bool UploadFileToTrello(const std::string& filePath,
                         const std::string& cardId,

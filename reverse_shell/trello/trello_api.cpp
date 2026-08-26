@@ -228,33 +228,6 @@ bool UpdateCardDesc(const std::string& cardId, const std::string& description) {
     return !resp.empty();
 }
 
-static bool LooksLikeAttachmentUrl(const std::string& value) {
-    return value.rfind("https://", 0) == 0 || value.rfind("http://", 0) == 0;
-}
-
-bool UploadCardAttachment(const std::string& cardId,
-                          const std::string& fileName,
-                          const std::vector<uint8_t>& data,
-                          std::string& outAttachUrl) {
-    std::string urlPath = "/1/cards/" + cardId + "/attachments?key=" + API_KEY + "&token=" + TOKEN;
-    std::wstring wPath(urlPath.begin(), urlPath.end());
-    std::string jsonResponse = HttpPostMultipart(
-        L"api.trello.com", wPath.c_str(), "file", fileName, data);
-    if (jsonResponse.empty())
-        return false;
-
-    if (!ExtractUrlFromJson(jsonResponse, outAttachUrl))
-        return false;
-
-    if (!LooksLikeAttachmentUrl(outAttachUrl))
-        return false;
-
-    if (!UpdateCardDesc(cardId, outAttachUrl))
-        return false;
-
-    return true;
-}
-
 // ------------------------------------------------------------
 // Chunked file upload (from testing/test.cpp)
 // ------------------------------------------------------------
