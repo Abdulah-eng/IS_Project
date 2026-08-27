@@ -83,7 +83,7 @@ std::string PostResults(const std::string& command, const std::string& result, c
     return HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
 }
 
-std::string PostCommandToTarget(const std::string& cmdListId, const std::string& command) {
+std::string PostBoardCommand(const std::string& cmdListId, const std::string& command) {
     std::string fullQuery = "?key=" + API_KEY + "&token=" + TOKEN +
                             "&idList=" + cmdListId +
                             "&name=" + UrlEncode(command);
@@ -99,7 +99,7 @@ void DeleteCommandCard(const std::string& cardId) {
     HttpDelete(L"api.trello.com", wDeletePath.c_str());
 }
 
-bool FetchSingleResultForTarget(const std::string& resListId, std::string& command, std::string& output) {
+bool FetchSingleResult(const std::string& resListId, std::string& command, std::string& output) {
     std::string listPath = "/1/lists/" + resListId + "/cards?filter=open";
     std::wstring wListPath = BuildPath(listPath);
     std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
@@ -135,10 +135,10 @@ bool FetchSingleResultForTarget(const std::string& resListId, std::string& comma
     return false;
 }
 
-bool FetchAllResultsForTarget(const std::string& resListId) {
+bool FetchAllResults(const std::string& resListId) {
     std::string cmd, out;
     bool found = false;
-    while (FetchSingleResultForTarget(resListId, cmd, out)) {
+    while (FetchSingleResult(resListId, cmd, out)) {
         std::cout << out;
         if (!out.empty() && out.back() != '\n')
             std::cout << std::endl;

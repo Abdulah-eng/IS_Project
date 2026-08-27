@@ -2,7 +2,7 @@
 #include <string>
 #include <map>
 
-struct Target {
+struct Device {
     std::string systemName;
     std::string userName;
     std::string pid;
@@ -14,8 +14,8 @@ struct Target {
 };
 
 // key = "SystemName|UserName|PID"
-extern std::map<std::string, Target> targets;
+extern std::map<std::string, Device> devices;
 
 void NewMachineRegistrations();
-void DiscoverExistingTargets();
-bool DeleteTarget(const Target& t, const std::string& targetKey);
+void DiscoverExistingDevices();
+bool DeleteDevice(const Device& t, const std::string& deviceKey);

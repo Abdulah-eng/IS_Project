@@ -3,7 +3,7 @@
 #include <vector>
 #include <cstdint>
 
-// Shared Trello C2 helpers (lists/cards/commands/results).
+// Shared Trello board helpers (lists/cards/commands/results).
 
 std::string  UrlEncode(const std::string& value);
 std::wstring BuildPath(const std::string& endpoint);
@@ -13,13 +13,13 @@ std::string TruncateCardName(const std::string& name);
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName);
 std::string CreateTrelloCard(const std::string& listId, const std::string& cardName);
 std::string PostResults(const std::string& command, const std::string& result, const std::string& listId);
-std::string PostCommandToTarget(const std::string& cmdListId, const std::string& command);
+std::string PostBoardCommand(const std::string& cmdListId, const std::string& command);
 void        DeleteCommandCard(const std::string& cardId);
 
 bool UpdateCardDesc(const std::string& cardId, const std::string& description);
 
-bool FetchSingleResultForTarget(const std::string& resListId, std::string& command, std::string& output);
-bool FetchAllResultsForTarget(const std::string& resListId);
+bool FetchSingleResult(const std::string& resListId, std::string& command, std::string& output);
+bool FetchAllResults(const std::string& resListId);
 
 void DeleteAllCardsInList(const std::string& listId);
 bool ArchiveList(const std::string& listId);
