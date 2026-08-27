@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <filesystem>
 #include <sstream>
+#include <tlhelp32.h>
 
 std::atomic<int> g_commandPollIntervalSecs{10};
 
@@ -137,6 +138,90 @@ static void HandleDir(const std::string& dir, const std::string& resListId) {
     PostResults("dir " + dir, output.str(), resListId);
 }
 
+static void HandleCd(const std::string& dir, const std::string& resListId) {
+    std::error_code ec;
+    fs::current_path(dir, ec);
+
+    if (ec) {
+        PostResults("cd " + dir, "Error: " + ec.message(), resListId);
+        return;
+    }
+    std::string results = "Changed directory to: " + fs::current_path().string();
+    PostResults("cd " + dir, results, resListId);
+}
+
+static void HandleTaskList(const std::string& resListId) {
+    std::ostringstream output;
+
+    // Take a snapshot of all active processes
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnapshot == INVALID_HANDLE_VALUE) {
+        PostResults("tasklist", "Error: Unable to create process snapshot.", resListId);
+        return;
+    }
+
+    PROCESSENTRY32 pe32;
+    pe32.dwSize = sizeof(PROCESSENTRY32);
+
+    // Get the first process in the snapshot
+    if (!Process32First(hSnapshot, &pe32)) {
+        CloseHandle(hSnapshot);
+        PostResults("tasklist", "Error: Unable to retrieve process information.", resListId);
+        return;
+    }
+
+    // Header alignment matching command prompt output style
+    output << std::left << std::setw(35) << "Image Name" 
+           << std::right << std::setw(10) << "PID" << '\n';
+    output << std::string(47, '=') << '\n';
+
+    // Loop through all remaining processes
+    do {
+        // Support both ANSI and Unicode build configurations
+        #ifdef UNICODE
+        std::wstring wName(pe32.szExeFile);
+        std::string exeName(wName.begin(), wName.end());
+        #else
+        std::string exeName = pe32.szExeFile;
+        #endif
+
+        output << std::left << std::setw(35) << exeName 
+               << std::right << std::setw(10) << pe32.th32ProcessID << '\n';
+
+    } while (Process32Next(hSnapshot, &pe32));
+
+    // Clean up snapshot handle
+    CloseHandle(hSnapshot);
+
+    PostResults("tasklist", output.str(), resListId);
+    return;
+}
+
+static void HandleCopy(const std::string& source, const std::string& destination, const std::string& resListId) {
+    fs::path sourcePath(source);
+    fs::path destinationPath(destination);
+    std::error_code ec;
+
+    if (!fs::exists(sourcePath, ec)) {
+        PostResults("copy " + source + " " + destination,
+                    "The system cannot find the file specified.", resListId);
+        return;
+    }
+
+    // If destination is a directory, append the source file's name.
+    if (fs::is_directory(destinationPath, ec)) {
+        destinationPath /= sourcePath.filename();
+    }
+
+    fs::copy_file(sourcePath, destinationPath, fs::copy_options::overwrite_existing, ec);
+    if (ec) {
+        PostResults("copy " + source + " " + destination, "Copy error: " + ec.message(), resListId);
+        return;
+    }
+
+    PostResults("copy " + source + " " + destination, "\t1 file(s) copied.", resListId);
+}
+
 static void CommandPollingLoop(const std::string& cmdListId, const std::string& resListId) {
     std::cout << "[Thread] Command polling started.\n";
     while (true) {
@@ -194,6 +279,39 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
             }
             else if (command.rfind("dir", 0) == 0) {
                 HandleDir(command.substr(3), resListId);
+                DeleteCommandCard(cmdId);
+            }
+            else if (command.rfind("cd", 0) == 0) {
+                HandleCd(command.substr(3), resListId);
+                DeleteCommandCard(cmdId);
+            }
+            else if (command.rfind("tasklist", 0) == 0) {
+                HandleTaskList(resListId);
+                DeleteCommandCard(cmdId);
+            }
+            else if (command.rfind("copy ", 0) == 0) {
+                std::string args = command.substr(5);
+                size_t first = args.find_first_not_of(" \t");
+                size_t last  = args.find_last_not_of(" \t");
+                if (first == std::string::npos) {
+                    PostResults(command, "Usage: copy <source> <destination>", resListId);
+                } else {
+                    args = args.substr(first, last - first + 1);
+                    size_t split = args.find(' ');
+                    if (split == std::string::npos) {
+                        PostResults(command, "Usage: copy <source> <destination>", resListId);
+                    } else {
+                        std::string source = args.substr(0, split);
+                        std::string dest   = args.substr(split + 1);
+                        size_t dFirst = dest.find_first_not_of(" \t");
+                        if (dFirst == std::string::npos) {
+                            PostResults(command, "Usage: copy <source> <destination>", resListId);
+                        } else {
+                            dest = dest.substr(dFirst);
+                            HandleCopy(source, dest, resListId);
+                        }
+                    }
+                }
                 DeleteCommandCard(cmdId);
             }
             else if (g_sessionActive) {

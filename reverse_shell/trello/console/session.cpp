@@ -177,6 +177,9 @@ void RunInteractiveSession(const std::string& deviceKey,
     std::cout << "Use 'upload <local-path>' to push a local file to the device working directory.\n";
     std::cout << "Use 'set_poll <seconds>' to set the poll interval for the device.\n";
     std::cout << "Use 'dir' to list the contents of the current working directory.\n";
+    std::cout << "Use 'cd <path>' to change the current working directory.\n";
+    std::cout << "Use 'tasklist' to list the running processes on the device.\n";
+    std::cout << "Use 'copy <source> <destination>' to copy a file from the device to the local machine.\n";
 
     while (true) {
         std::cout << deviceKey << " > ";
