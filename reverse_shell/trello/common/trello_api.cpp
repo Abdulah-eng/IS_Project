@@ -40,13 +40,13 @@ std::string TruncateCardName(const std::string& name) {
 
 std::string CreateTrelloList(const std::string& boardId, const std::string& listName) {
     std::string escapedName = JsonEscape(listName);
-    std::cout << "[*] Creating Trello list: " << escapedName << std::endl;
+    // std::cout << "[*] Creating Trello list: " << escapedName << std::endl;
     std::string jsonBody = "{\"name\":\"" + escapedName + "\",\"idBoard\":\"" + boardId + "\"}";
     std::string urlPath = "/1/lists?key=" + API_KEY + "&token=" + TOKEN;
-    std::cout << "[*] POSTing to: " << urlPath << std::endl;
+    // std::cout << "[*] POSTing to: " << urlPath << std::endl;
     std::wstring wUrlPath(urlPath.begin(), urlPath.end());
     std::string resp = HttpPost(L"api.trello.com", wUrlPath.c_str(), jsonBody);
-    std::cout << "[*] Response: " << resp << std::endl;
+    // std::cout << "[*] Response: " << resp << std::endl;
     return JsonExtractString(resp, "id");
 }
 

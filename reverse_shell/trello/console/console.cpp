@@ -24,11 +24,14 @@ int main(int argc, char* argv[]) {
     }
 
     while (true) {
-        std::cout << "\n--- Connected Devices ---\n";
+        std::cout << "--- Connected Devices ---" << std::endl;
+        std::cout << "----------------------------------------" << std::endl;
 
         NewMachineRegistrations();
 
-        std::cout << "Refreshing devices...\n";
+
+        std::cout << "Refreshing devices..." << std::endl;
+        std::cout << "----------------------------------------" << std::endl;
         std::this_thread::sleep_for(std::chrono::seconds(10));
 
         DiscoverExistingDevices();
@@ -47,9 +50,11 @@ int main(int argc, char* argv[]) {
             keys.push_back(pair.first);
             ++idx;
         }
+        std::cout << "----------------------------------------" << std::endl;
         std::cout << "  R. Refresh devices\n";
         std::cout << "  D. Delete a device\n";
         std::cout << "  0. Quit\n";
+        std::cout << "----------------------------------------" << std::endl;
         std::cout << "Select device (1-" << keys.size() << "), R to refresh, D to delete, 0 to quit: ";
 
         std::string choiceStr;
@@ -115,10 +120,10 @@ int main(int argc, char* argv[]) {
             CloseHandle(pi.hProcess);
             CloseHandle(pi.hThread);
             std::cout << "[*] Interactive session started in a new window for "
-                      << selectedKey << "\n";
+                      << selectedKey << "\n\n";
         } else {
             std::cout << "[-] Failed to launch interactive session. Error: "
-                      << GetLastError() << "\n";
+                      << GetLastError() << "\n\n";
         }
 
         std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');

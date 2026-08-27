@@ -175,6 +175,7 @@ void RunInteractiveSession(const std::string& deviceKey,
     std::cout << "Type commands below. Use 'exit' to quit.\n";
     std::cout << "Use 'download <path>' to pull a file from the device (saved under downloads\\).\n";
     std::cout << "Use 'upload <local-path>' to push a local file to the device working directory.\n";
+    std::cout << "Use 'set_poll <seconds>' to set the poll interval for the device.\n";
 
     while (true) {
         std::cout << deviceKey << " > ";
@@ -184,12 +185,14 @@ void RunInteractiveSession(const std::string& deviceKey,
         if (cmd.empty())
             continue;
 
-        if (cmd.rfind("!set_poll ", 0) == 0) {
+        if (cmd.rfind("set_poll ", 0) == 0) {
             try {
                 int secs = std::stoi(cmd.substr(10));
                 if (secs >= 1) {
                     pollIntervalSecs = secs;
                     PostBoardCommand(cmdListId, "!set_poll " + std::to_string(secs));
+                    std::this_thread::sleep_for(std::chrono::seconds(pollIntervalSecs * 2));
+                    FetchAllResults(resListId);
                 }
             } catch (...) {
             }

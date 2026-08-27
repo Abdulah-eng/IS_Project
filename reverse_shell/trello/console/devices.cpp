@@ -42,7 +42,7 @@ void NewMachineRegistrations() {
         }
 
         std::string desc = UnescapeJson(cardDescs[i]);
-        std::cout << "desc: " << desc << std::endl;
+        //std::cout << "desc: " << desc << std::endl;
 
         std::string cmdListId, resListId;
         bool alreadyRegistered = false;
@@ -60,15 +60,15 @@ void NewMachineRegistrations() {
 
             cmdListId = extractId("cmdListId");
             resListId = extractId("resListId");
-            std::cout << "cmdListId: " << cmdListId << std::endl;
-            std::cout << "resListId: " << resListId << std::endl;
+            //std::cout << "cmdListId: " << cmdListId << std::endl;
+            //std::cout << "resListId: " << resListId << std::endl;
             if (!cmdListId.empty() && !resListId.empty()) {
                 alreadyRegistered = true;
             }
         }
 
         if (alreadyRegistered) {
-            std::cout << "[*] Device already registered: " << deviceKey << std::endl;
+            // std::cout << "[*] Device already registered: " << deviceKey << std::endl;
             Device t;
             t.systemName = sysName;
             t.userName   = userName;
@@ -79,7 +79,7 @@ void NewMachineRegistrations() {
             continue;
         }
 
-        std::cout << "[*] New device registration: " << deviceKey << std::endl;
+        std::cout << "[*] New device registration: " << deviceKey << "\n" << std::endl;
 
         std::string cmdListName = sysName + ":" + userName + ":" + pid + ":Commands";
         std::string resListName = sysName + ":" + userName + ":" + pid + ":Results";
@@ -104,8 +104,7 @@ void NewMachineRegistrations() {
         std::wstring wPutPath(putPath.begin(), putPath.end());
         std::string putBody = "{\"desc\":\"" + JsonEscape(newDesc) + "\"}";
         std::string putResp = HttpPut(L"api.trello.com", wPutPath.c_str(), putBody);
-        std::cout << "[+] Updated card " << cardIds[i]
-                  << " description with list IDs. Response: " << putResp << std::endl;
+        // std::cout << "[+] Updated card " << cardIds[i] << " description with list IDs. Response: " << putResp << std::endl;
     }
 }
 
@@ -219,9 +218,7 @@ void DiscoverExistingDevices() {
         t.lastHeartbeat = statusIt->second.lastHeartbeat;
         devices[deviceKey] = t;
 
-        std::cout << "[*] Active device: " << deviceKey
-                  << " (status: " << t.activeStatus << ")"
-                  << " (last heartbeat: " << t.lastHeartbeat << ")\n";
+        // std::cout << "[*] Active device: " << deviceKey << " (status: " << t.activeStatus << ")" << " (last heartbeat: " << t.lastHeartbeat << ")\n";
     }
 
     std::cout << "[*] Total active devices: " << devices.size() << std::endl;
