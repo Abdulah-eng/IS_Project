@@ -11,11 +11,9 @@
 #include <iostream>
 #include <vector>
 
-bool UploadResultNameMatches(const std::string& cardName, const std::string& uploadCmd) {
+bool TransferResultNameMatches(const std::string& cardName, const std::string& cmd) {
     std::string name = UnescapeJson(cardName);
-    if (name.rfind("upload ", 0) != 0) return false;
-
-    std::string expected = TruncateCardName(uploadCmd);
+    std::string expected = TruncateCardName(cmd);
     if (name == expected) return true;
 
     // Trello may store a shorter title than our local substr(0,50), especially
@@ -609,4 +607,22 @@ bool DownloadCardFile(const std::string& cardId,
 
     std::cout << "[+] Reassembled " << totalWritten << " bytes as " << originalName << std::endl;
     return true;
+}
+
+bool GetManifestOriginalName(const std::string& cardId, std::string& outOriginalName) {
+    outOriginalName.clear();
+    if (cardId.empty()) return false;
+
+    std::string descQuery = "/1/cards/" + cardId + "?fields=desc";
+    std::string cardJson = HttpGet(L"api.trello.com", BuildPath(descQuery).c_str());
+    if (cardJson.empty()) return false;
+
+    std::string desc = JsonExtractString(cardJson, "desc");
+    std::string name;
+    uint64_t totalBytes = 0, chunkBytes = 0;
+    int parts = 0;
+    if (!ParseManifest(desc, name, totalBytes, chunkBytes, parts))
+        return false;
+    outOriginalName = name;
+    return !outOriginalName.empty();
 }

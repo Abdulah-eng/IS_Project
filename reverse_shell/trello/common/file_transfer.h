@@ -3,7 +3,8 @@
 
 // Chunked Trello attachment upload/download and related matching helpers.
 
-bool UploadResultNameMatches(const std::string& cardName, const std::string& uploadCmd);
+// True if card title matches a transfer command (handles Trello truncation / JSON escapes).
+bool TransferResultNameMatches(const std::string& cardName, const std::string& cmd);
 
 bool UploadFileToTrello(const std::string& filePath,
                         const std::string& cardId,
@@ -13,3 +14,6 @@ bool UploadFileToTrello(const std::string& filePath,
 bool DownloadCardFile(const std::string& cardId,
                       const std::string& localSavePath,
                       std::string& outErrorMessage);
+
+// Read originalName from a card's TRELLO_FILE_MANIFEST description.
+bool GetManifestOriginalName(const std::string& cardId, std::string& outOriginalName);

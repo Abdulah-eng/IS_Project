@@ -33,7 +33,7 @@ File layout:
   common/file_transfer.h/.cpp - chunked upload + download/reassembly
   attacker/attacker.cpp     - console menu / spawn interactive
   attacker/targets.h/.cpp   - registration, discovery, delete
-  attacker/session.h/.cpp   - interactive session + upload wait/download
+  attacker/session.h/.cpp   - interactive session + download/upload file transfer
   target/target.cpp         - CPL / rundll32 exports
   target/shell.h/.cpp       - persistent cmd.exe session
-  target/implant.h/.cpp     - register, poll, heartbeat, HandleUpload
+  target/implant.h/.cpp     - register, poll, heartbeat, download/upload handlers
