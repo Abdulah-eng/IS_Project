@@ -89,7 +89,6 @@ std::string PostBoardCommand(const std::string& cmdListId, const std::string& co
                             "&name=" + UrlEncode(command);
     std::wstring wPath = std::wstring(L"/1/cards") + std::wstring(fullQuery.begin(), fullQuery.end());
     std::string resp = HttpPost(L"api.trello.com", wPath.c_str(), "");
-    std::cout << "[+] Command posted.\n";
     return JsonExtractString(resp, "id");
 }
 

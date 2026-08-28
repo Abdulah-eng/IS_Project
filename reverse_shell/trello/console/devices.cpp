@@ -79,7 +79,7 @@ void NewMachineRegistrations() {
             continue;
         }
 
-        std::cout << "[*] New device registration: " << deviceKey << "\n" << std::endl;
+        std::cout << "[..] Registered: " << deviceKey << "\n";
 
         std::string cmdListName = sysName + ":" + userName + ":" + pid + ":Commands";
         std::string resListName = sysName + ":" + userName + ":" + pid + ":Results";
@@ -220,8 +220,6 @@ void DiscoverExistingDevices() {
 
         // std::cout << "[*] Active device: " << deviceKey << " (status: " << t.activeStatus << ")" << " (last heartbeat: " << t.lastHeartbeat << ")\n";
     }
-
-    std::cout << "[*] Total active devices: " << devices.size() << std::endl;
 }
 
 bool DeleteDevice(const Device& t, const std::string& deviceKey) {

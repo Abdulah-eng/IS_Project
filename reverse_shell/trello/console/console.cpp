@@ -4,14 +4,20 @@
 #define NOMINMAX
 #include "devices.h"
 #include "session.h"
+#include "ui.h"
 
 #include <windows.h>
 #include <string>
 #include <iostream>
-#include <thread>
-#include <chrono>
 #include <vector>
 #include <limits>
+#include <cctype>
+
+static bool ConfirmYes(const std::string& input) {
+    if (input.empty()) return false;
+    char c = static_cast<char>(std::tolower(static_cast<unsigned char>(input[0])));
+    return c == 'y';
+}
 
 int main(int argc, char* argv[]) {
     if (argc >= 5 && std::string(argv[1]) == "--interactive") {
@@ -23,38 +29,45 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
+    PrintBanner();
+
     while (true) {
-        std::cout << "--- Connected Devices ---" << std::endl;
-        std::cout << "----------------------------------------" << std::endl;
+        PrintSection("Connected Devices");
 
         NewMachineRegistrations();
-
-
-        std::cout << "Refreshing devices..." << std::endl;
-        std::cout << "----------------------------------------" << std::endl;
-        std::this_thread::sleep_for(std::chrono::seconds(10));
-
+        CountdownWait(5);
         DiscoverExistingDevices();
 
         if (devices.empty()) {
-            std::cout << "[!] No devices found. Exiting...\n";
+            std::cout << "[!!] No devices found. Exiting...\n";
             exit(1);
         }
 
-        int idx = 1;
-        std::vector<std::string> keys;
+        int onlineCount = 0;
+        int offlineCount = 0;
         for (const auto& pair : devices) {
-            const Device& device = pair.second;
-            std::cout << "  " << idx << ". " << pair.first
-                      << "  [" << device.activeStatus << "] (last: " << device.lastHeartbeat << ")\n";
-            keys.push_back(pair.first);
+            if (pair.second.activeStatus == "Online") {
+                ++onlineCount;
+            } else {
+                ++offlineCount;
+            }
+        }
+
+        PrintDeviceTableHeader();
+
+        std::vector<std::string> keys = SortDeviceKeys(devices);
+        int idx = 1;
+        for (const std::string& key : keys) {
+            PrintDeviceLine(idx, key, devices[key]);
             ++idx;
         }
-        std::cout << "----------------------------------------" << std::endl;
+
+        PrintDeviceSummary(static_cast<int>(keys.size()), onlineCount, offlineCount);
+        PrintRule();
         std::cout << "  R. Refresh devices\n";
         std::cout << "  D. Delete a device\n";
         std::cout << "  0. Quit\n";
-        std::cout << "----------------------------------------" << std::endl;
+        PrintRule();
         std::cout << "Select device (1-" << keys.size() << "), R to refresh, D to delete, 0 to quit: ";
 
         std::string choiceStr;
@@ -70,13 +83,13 @@ int main(int argc, char* argv[]) {
             std::cin >> delChoice;
             if (delChoice >= 1 && delChoice <= (int)keys.size()) {
                 std::string key = keys[delChoice - 1];
-                std::cout << "Delete " << key << "? (yes/no): ";
+                std::cout << "Delete device " << delChoice << " (" << key << ")? [y/N]: ";
                 std::string confirm;
                 std::cin >> confirm;
-                if (confirm == "yes") {
+                if (ConfirmYes(confirm)) {
                     DeleteDevice(devices[key], key);
                     devices.erase(key);
-                    std::cout << "[+] Device deleted.\n";
+                    std::cout << "[OK] Device deleted.\n";
                 }
             }
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
@@ -87,7 +100,7 @@ int main(int argc, char* argv[]) {
         try {
             choice = std::stoi(choiceStr);
         } catch (...) {
-            std::cout << "[!] Invalid choice.\n";
+            std::cout << "[!!] Invalid choice.\n";
             std::cin.clear();
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
             continue;
@@ -97,7 +110,7 @@ int main(int argc, char* argv[]) {
             break;
         }
         if (choice < 1 || choice > (int)keys.size()) {
-            std::cout << "[!] Invalid choice.\n";
+            std::cout << "[!!] Invalid choice.\n";
             std::cin.clear();
             std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
             continue;
@@ -119,10 +132,10 @@ int main(int argc, char* argv[]) {
                           CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi)) {
             CloseHandle(pi.hProcess);
             CloseHandle(pi.hThread);
-            std::cout << "[*] Interactive session started in a new window for "
-                      << selectedKey << "\n\n";
+            std::cout << "[OK] Session opened for "
+                      << FormatDeviceLabel(ParseDeviceKey(selectedKey)) << "\n\n";
         } else {
-            std::cout << "[-] Failed to launch interactive session. Error: "
+            std::cout << "[ERR] Failed to launch interactive session. Error: "
                       << GetLastError() << "\n\n";
         }
 

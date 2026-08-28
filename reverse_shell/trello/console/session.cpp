@@ -1,4 +1,5 @@
 #include "session.h"
+#include "ui.h"
 #include "../config.h"
 #include "../common/http_utils.h"
 #include "../common/trello_api.h"
@@ -34,6 +35,7 @@ static void HandleDownloadCommand(const std::string& cmd,
                                   const std::string& cmdListId,
                                   const std::string& resListId,
                                   int pollIntervalSecs) {
+    std::cout << "[..] Downloading from device...\n";
     std::string cmdCardId = PostBoardCommand(cmdListId, cmd);
 
     std::string manifestDesc;
@@ -62,7 +64,7 @@ static void HandleDownloadCommand(const std::string& cmd,
                 break;
             }
             if (!desc.empty()) {
-                std::cout << "[-] Download failed: " << desc << "\n";
+                std::cout << "[ERR] Download failed: " << desc << "\n";
                 HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cardIds[i]).c_str());
                 transferFailed = true;
                 break;
@@ -75,13 +77,9 @@ static void HandleDownloadCommand(const std::string& cmd,
 
     if (!transferFailed) {
         if (manifestDesc.empty()) {
-            std::cout << "[-] Download timed out.\n";
+            std::cout << "[ERR] Download timed out.\n";
             HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
         } else {
-            std::cout << "\n[+] Device file sync complete.\n";
-            std::cout << "Card ID: " << resultCardId << "\n";
-            std::cout << "Manifest: " << manifestDesc << "\n";
-
             std::string originalName = JsonExtractString(
                 manifestDesc.substr(std::strlen("TRELLO_FILE_MANIFEST:")),
                 "originalName");
@@ -90,13 +88,12 @@ static void HandleDownloadCommand(const std::string& cmd,
 
             CreateDirectoryA("downloads", NULL);
             std::string localPath = std::string("downloads\\") + originalName;
-            std::cout << "[*] Saving to " << localPath << "...\n";
 
             std::string dlError;
             if (DownloadCardFile(resultCardId, localPath, dlError)) {
-                std::cout << "[+] Saved: " << localPath << "\n\n";
+                std::cout << "[OK] Saved to " << localPath << "\n";
             } else {
-                std::cout << "[-] Local save failed: " << dlError << "\n\n";
+                std::cout << "[ERR] Local save failed: " << dlError << "\n";
             }
         }
     }
@@ -114,7 +111,7 @@ static void HandleUploadCommand(const std::string& cmd,
     size_t first = localPath.find_first_not_of(" \t\r\n\"'");
     size_t last = localPath.find_last_not_of(" \t\r\n\"'");
     if (first == std::string::npos) {
-        std::cout << "[-] Usage: upload <local-filepath>\n";
+        std::cout << "[ERR] Usage: upload <local-filepath>\n";
         return;
     }
     localPath = localPath.substr(first, last - first + 1);
@@ -122,30 +119,33 @@ static void HandleUploadCommand(const std::string& cmd,
     std::string stagingName = "upload-staging " + FileBaseNameLocal(localPath);
     std::string stagingCardId = CreateTrelloCard(resListId, stagingName);
     if (stagingCardId.empty()) {
-        std::cout << "[-] Failed to create staging card.\n";
+        std::cout << "[ERR] Failed to create staging card.\n";
         return;
     }
 
-    std::cout << "[*] Uploading local file to Trello...\n";
+    std::cout << "[..] Uploading to device...\n";
     std::string attachUrl;
     std::string upError;
     if (!UploadFileToTrello(localPath, stagingCardId, attachUrl, upError)) {
-        std::cout << "[-] Staging upload failed: " << upError << "\n";
+        std::cout << "[ERR] Staging upload failed: " << upError << "\n";
         HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + stagingCardId).c_str());
         return;
     }
 
     std::string syncCmd = "upload " + stagingCardId;
     PostBoardCommand(cmdListId, syncCmd);
-    std::cout << "[*] Waiting for device to pull file...\n";
 
     std::string result = WaitForResult(resListId, pollIntervalSecs * 10 + 60);
     if (result.empty()) {
-        std::cout << "[-] Upload to device timed out.\n";
+        std::cout << "[ERR] Upload to device timed out.\n";
     } else {
-        std::cout << result;
-        if (!result.empty() && result.back() != '\n')
-            std::cout << "\n";
+        if (result.rfind("Saved:", 0) == 0) {
+            std::cout << "[OK] " << result << "\n";
+        } else {
+            std::cout << result;
+            if (!result.empty() && result.back() != '\n')
+                std::cout << "\n";
+        }
     }
 
     HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + stagingCardId).c_str());
@@ -156,39 +156,36 @@ void RunInteractiveSession(const std::string& deviceKey,
                            const std::string& resListId,
                            int pollIntervalSecs)
 {
+    SetWindowTitle("Trello Agent - " + deviceKey);
+
     PostBoardCommand(cmdListId, "!session_start");
     std::string sessionResp = WaitForResult(resListId, pollIntervalSecs * 2 + 10);
     if (sessionResp.empty() ||
         (sessionResp.find("Session started") == std::string::npos &&
          sessionResp.find("already active") == std::string::npos))
     {
-        std::cout << "[-] Failed to start session. Response: " << sessionResp << std::endl;
+        std::cout << "[ERR] Failed to start session. Response: " << sessionResp << std::endl;
         return;
-    } else if (sessionResp.find("already active") != std::string::npos) {
-        std::cout << "[+] Session was already active.\n";
-    } else {
-        std::cout << "[+] " << sessionResp << std::endl;
     }
 
     FetchAllResults(resListId);
 
-    std::cout << "Type commands below. Use 'exit' to quit.\n";
-    std::cout << "Use 'download <path>' to pull a file from the device (saved under downloads\\).\n";
-    std::cout << "Use 'upload <local-path>' to push a local file to the device working directory.\n";
-    std::cout << "Use 'set_poll <seconds>' to set the poll interval for the device.\n";
-    std::cout << "Use 'dir' to list the contents of the current working directory.\n";
-    std::cout << "Use 'cd <path>' to change the current working directory.\n";
-    std::cout << "Use 'tasklist' to list the running processes on the device.\n";
-    std::cout << "Use 'copy <source> <destination>' to copy a file from the device to the local machine.\n";
-    std::cout << "Use 'execute <command>' to execute a command on the device.\n";
+    std::cout << "\nConnected to " << FormatDeviceLabel(ParseDeviceKey(deviceKey)) << "\n";
+    std::cout << "Poll interval: " << pollIntervalSecs << "s\n";
+    std::cout << "Type 'help' for commands, 'exit' to quit.\n\n";
 
     while (true) {
-        std::cout << deviceKey << " > ";
+        std::cout << FormatSessionPrompt(deviceKey);
         std::string cmd;
         std::getline(std::cin, cmd);
 
         if (cmd.empty())
             continue;
+
+        if (cmd == "help" || cmd == "?") {
+            PrintSessionHelp();
+            continue;
+        }
 
         if (cmd.rfind("set_poll ", 0) == 0) {
             try {
@@ -213,11 +210,13 @@ void RunInteractiveSession(const std::string& deviceKey,
 
         if (cmd.rfind("download ", 0) == 0) {
             HandleDownloadCommand(cmd, cmdListId, resListId, pollIntervalSecs);
+            std::cout << "\n";
             continue;
         }
 
         if (cmd.rfind("upload ", 0) == 0) {
             HandleUploadCommand(cmd, cmdListId, resListId, pollIntervalSecs);
+            std::cout << "\n";
             continue;
         }
 
@@ -242,7 +241,9 @@ void RunInteractiveSession(const std::string& deviceKey,
         }
 
         if (!gotOutput) {
-            std::cout << "[!] No response after " << maxTries * pollIntervalSecs << " seconds." << std::endl;
+            std::cout << "[!!] No response after " << maxTries * pollIntervalSecs
+                      << "s (poll=" << pollIntervalSecs << "s x " << maxTries << " tries)\n";
         }
+        std::cout << "\n";
     }
 }
