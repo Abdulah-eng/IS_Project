@@ -14,11 +14,11 @@ cl /LD /EHsc /std:c++17 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp
 g++ -std=c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloAgent.exe -lwinhttp -static-libgcc -static-libstdc++ -static
 
 taskkill /IM rundll32.exe /F
-g++ -shared -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.dll -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread
+g++ -shared -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.dll -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet
 copy TrelloSync.dll TrelloSync.cpl
 
 compiling worker as executable
-g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -mwindows
+g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet -mwindows
 
 Run worker:
   rundll32 TrelloSync.dll,Start

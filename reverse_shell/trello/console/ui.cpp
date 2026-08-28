@@ -133,5 +133,6 @@ void PrintSessionHelp() {
     std::cout << "  cd <path>            Change working directory on the device\n";
     std::cout << "  tasklist             List running processes on the device\n";
     std::cout << "  execute <command>    Run a program or command on the device\n";
+    std::cout << "  download_file_winhttp <url> <save_path> Download a file from the internet using WinHTTP\n";
     std::cout << "\n";
 }
