@@ -180,6 +180,7 @@ void RunInteractiveSession(const std::string& deviceKey,
     std::cout << "Use 'cd <path>' to change the current working directory.\n";
     std::cout << "Use 'tasklist' to list the running processes on the device.\n";
     std::cout << "Use 'copy <source> <destination>' to copy a file from the device to the local machine.\n";
+    std::cout << "Use 'execute <command>' to execute a command on the device.\n";
 
     while (true) {
         std::cout << deviceKey << " > ";
