@@ -8,11 +8,8 @@
 #include "registry.h"
 #include "trello/worker/runtime.h"
 
-// Include the auto-generated export forwarder directives
-#include "forwarders.h"
-
 void Log(const char* msg) {
-    FILE* f = fopen("C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\build\\proxy_log.txt", "a");
+    FILE* f = fopen("proxy_log.txt", "a");
     if (f) {
         fprintf(f, "[%lu] %s\n", GetTickCount(), msg);
         fclose(f);

@@ -6,19 +6,6 @@
 
 #include "config.h"
 
-static std::string escapeBackslashes(const std::string& text) {
-    std::string escaped;
-    escaped.reserve(text.size());
-    for (char ch : text) {
-        if (ch == '\\') {
-            escaped += "\\\\";
-        } else {
-            escaped += ch;
-        }
-    }
-    return escaped;
-}
-
 static std::string stripDllExtension(const std::string& dllPath) {
     std::string moduleBase = dllPath;
     const auto dot = moduleBase.rfind('.');
@@ -26,6 +13,17 @@ static std::string stripDllExtension(const std::string& dllPath) {
         moduleBase.erase(dot);
     }
     return moduleBase;
+}
+
+// MinGW ld treats "C:\..." in .def files as multiple tokens (colon is special).
+static std::string toForwardSlashes(const std::string& path) {
+    std::string out = path;
+    for (char& ch : out) {
+        if (ch == '\\') {
+            ch = '/';
+        }
+    }
+    return out;
 }
 
 std::vector<std::string> getExportedFunctions(const char* dllPath) {
@@ -88,20 +86,22 @@ int main() {
         return 1;
     }
 
-    const std::string moduleBase = stripDllExtension(ORIGINAL_DLL_PATH);
+    const std::string moduleBase = toForwardSlashes(stripDllExtension(ORIGINAL_DLL_PATH));
+    const std::string libraryName = stripDllExtension(PROXY_DLL_NAME);
 
-    std::ofstream outFile("forwarders.h");
-    outFile << "// Auto-generated forwarder directives\n";
-    outFile << "#pragma once\n\n";
+    std::ofstream outFile("forwarders.def");
+    outFile << "; Auto-generated export forwarders (MSVC + MinGW)\n";
+    outFile << "LIBRARY " << libraryName << "\n";
+    outFile << "EXPORTS\n";
+    outFile << "    CPlApplet\n";
 
     for (const auto& func : exports) {
         const std::string forwardTo = moduleBase + "." + func;
-        outFile << "#pragma comment(linker, \"/export:"
-                << func << "=" << escapeBackslashes(forwardTo)
-                << "\")\n";
+        outFile << "    " << func << "=" << forwardTo << "\n";
     }
 
     outFile.close();
-    std::cout << "Successfully generated forwarders.h with " << exports.size() << " exports." << std::endl;
+    std::cout << "Successfully generated forwarders.def with " << exports.size()
+              << " forwarded exports (+ CPlApplet)." << std::endl;
     return 0;
 }
