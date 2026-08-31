@@ -2,6 +2,8 @@ From x64 Native Tools Command Prompt:
 
 cd C:\Users\abdul\Downloads\projects\Auto-COM\dll
 
+taskkill /IM rundll32.exe /F
+
 :: Step 1 — only needed if you keep forwarders.h / proxy exports
 cl /EHsc /std:c++17 /nologo generator.cpp /Fe:generator.exe
 generator.exe
@@ -15,3 +17,27 @@ cl /LD /EHsc /std:c++17 /nologo /O2 ^
   /I. /Itrello ^
   /Fe:build\atlthunk.cpl ^
   /link winhttp.lib advapi32.lib /MACHINE:X64
+
+rundll32.exe "C:\Users\abdul\Downloads\projects\Auto-COM\dll\build\atlthunk.cpl",CPlApplet
+
+
+## build command for making proxy.dll ##
+
+cd C:\Users\abdul\Downloads\projects\Auto-COM\dll
+
+:: Optional: regenerate export forwarders if the target DLL changed
+cl /EHsc /std:c++17 /nologo generator.cpp /Fe:generator.exe
+generator.exe
+
+if not exist build mkdir build
+cl /LD /EHsc /std:c++17 /nologo /O2 ^
+  proxy.cpp ^
+  trello\worker\runtime.cpp trello\worker\terminal.cpp ^
+  trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp ^
+  /I. /Itrello ^
+  /Fe:build\proxy.dll ^
+  /link winhttp.lib advapi32.lib /MACHINE:X64
+
+copy build\proxy.dll .
+cl /EHsc /std:c++17 /nologo loader.cpp /Fe:loader.exe
+loader.exe
