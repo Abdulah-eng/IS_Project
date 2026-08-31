@@ -1,43 +1,52 @@
+COM-proxy build for dll/. Standalone console+worker lives in reverse_shell/trello/.
+
+All compile outputs go to build/ except forwarders.def (stays in dll/ root).
+
+File layout:
+  config.h                  - proxy target + Trello credentials (single config)
+  debug.h                   - DbgLog(component, msg) -> proxy_log.txt + DebugView
+  proxy.cpp                 - DllMain, CPlApplet, payload bootstrap
+  registry.h                - HKCU COM registration helper
+  forwarders.def            - auto-generated export forwarders (run generator first)
+  tools/generator.cpp       - parses target DLL exports -> forwarders.def
+  tools/loader.cpp          - smoke-test forwarded exports on proxy.cpl
+  trello/common/            - HTTP, Trello API, file transfer
+  trello/worker/
+    runtime.cpp             - register, poll loop, heartbeat
+    commands.cpp            - command handlers + dispatch
+    terminal.cpp            - interactive shell session
+
 From x64 Native Tools Command Prompt (MSVC):
 
 cd path\to\Auto-COM\dll
 
 taskkill /IM rundll32.exe /F
 
+if not exist build mkdir build
+
 :: Step 1 — regenerate forwarders.def when ORIGINAL_DLL_PATH changes
 
-cl /EHsc /std:c++17 /nologo generator.cpp /Fe:generator.exe
-generator.exe
-
-
+cl /EHsc /std:c++17 /nologo tools\generator.cpp /I. /Fo:build\ /Fe:build\generator.exe
+build\generator.exe
 
 :: Step 2 — build proxy.cpl
 
-if not exist build mkdir build
-
-cl /LD /EHsc /std:c++17 /nologo /O2 /MT proxy.cpp trello\worker\runtime.cpp trello\worker\terminal.cpp  trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp /I. /Itrello /Fe:build\proxy.cpl /link winhttp.lib advapi32.lib /DEF:forwarders.def /MACHINE:X64
-
+cl /LD /EHsc /std:c++17 /nologo /O2 /MT proxy.cpp trello\worker\runtime.cpp trello\worker\commands.cpp trello\worker\terminal.cpp trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp /I. /Itrello /Fo:build\ /Fe:build\proxy.cpl /link winhttp.lib advapi32.lib /DEF:forwarders.def /MACHINE:X64
 
 rundll32.exe build\proxy.cpl,CPlApplet
-cl /EHsc /std:c++17 /nologo loader.cpp /Fe:loader.exe
 
-
-
+cl /EHsc /std:c++17 /nologo tools\loader.cpp /I. /Fo:build\ /Fe:build\loader.exe
 
 
 --- MinGW (g++) ---
 
 cd path/to/Auto-COM/dll
 
-g++ -std=c++17 -O2 generator.cpp -o generator.exe
-generator.exe
-
-
-
 if not exist build mkdir build
 
-g++ -shared -std=c++17 -O2 proxy.cpp trello\worker\runtime.cpp trello\worker\terminal.cpp trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp -I. -Itrello forwarders.def -o build\proxy.cpl -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static
+g++ -std=c++17 -O2 tools/generator.cpp -I. -o build/generator.exe
+build/generator.exe
 
-rundll32.exe build\proxy.cpl,CPlApplet
+g++ -shared -std=c++17 -O2 proxy.cpp trello/worker/runtime.cpp trello/worker/commands.cpp trello/worker/terminal.cpp trello/common/http_utils.cpp trello/common/trello_api.cpp trello/common/file_transfer.cpp -I. -Itrello forwarders.def -o build/proxy.cpl -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static
 
-
+rundll32.exe build/proxy.cpl,CPlApplet

@@ -1,5 +1,5 @@
 #include "trello_api.h"
-#include "../config.h"
+#include "config.h"
 #include "http_utils.h"
 
 #include <windows.h>
