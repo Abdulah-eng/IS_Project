@@ -1,0 +1,17 @@
+From x64 Native Tools Command Prompt:
+
+cd C:\Users\abdul\Downloads\projects\Auto-COM\dll
+
+:: Step 1 — only needed if you keep forwarders.h / proxy exports
+cl /EHsc /std:c++17 /nologo generator.cpp /Fe:generator.exe
+generator.exe
+
+:: Step 2 — build as .cpl (extension in /Fe is enough; no rename needed)
+if not exist build mkdir build
+cl /LD /EHsc /std:c++17 /nologo /O2 ^
+  proxy.cpp ^
+  trello\worker\runtime.cpp trello\worker\terminal.cpp ^
+  trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp ^
+  /I. /Itrello ^
+  /Fe:build\atlthunk.cpl ^
+  /link winhttp.lib advapi32.lib /MACHINE:X64

@@ -1,0 +1,43 @@
+Trello Automation Agent
+Compile from this directory (trello project root).
+
+Shared sources (link into both binaries):
+  common/http_utils.cpp
+  common/trello_api.cpp
+  common/file_transfer.cpp
+
+--- MSVC ---
+cl /EHsc /std:c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp /Fe:TrelloAgent.exe /link winhttp.lib
+cl /LD /EHsc /std:c++17 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp /Fe:TrelloSync.dll /link winhttp.lib advapi32.lib
+
+--- MinGW (g++) ---
+g++ -std=c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloAgent.exe -lwinhttp -static-libgcc -static-libstdc++ -static
+
+taskkill /IM rundll32.exe /F
+g++ -shared -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.dll -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet
+copy TrelloSync.dll TrelloSync.cpl
+
+compiling worker as executable
+g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet -mwindows
+
+Run worker:
+  rundll32 TrelloSync.dll,Start
+  rundll32 TrelloSync.dll,CPlApplet
+  copy TrelloSync.dll TrelloSync.cpl
+  control TrelloSync.cpl
+
+--- Cross-compile (x86_64-w64-mingw32) ---
+x86_64-w64-mingw32-g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -lws2_32 -pthread
+
+File layout:
+  config.h                  - shared Trello credentials / board IDs
+  common/http_utils.h/.cpp  - WinHTTP + JSON helpers
+  common/trello_api.h/.cpp  - board card/list/command/result ops
+  common/file_transfer.h/.cpp - chunked file sync upload/download
+  console/console.cpp       - TrelloAgent.exe menu / interactive sessions
+  console/devices.h/.cpp    - device registration, discovery, delete
+  console/session.h/.cpp    - interactive session + file sync commands
+  console/ui.h/.cpp         - shared terminal formatting helpers
+  worker/worker.cpp         - CPL / rundll32 exports (TrelloSync.dll)
+  worker/terminal.h/.cpp    - persistent command terminal session
+  worker/runtime.h/.cpp     - register, poll, heartbeat, file sync handlers

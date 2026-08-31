@@ -1,0 +1,10 @@
+g++ -std=c++17 -O2 `
+  RunWorker.cpp `
+  ..\trello\worker\runtime.cpp `
+  ..\trello\worker\terminal.cpp `
+  ..\trello\common\http_utils.cpp `
+  ..\trello\common\trello_api.cpp `
+  ..\trello\common\file_transfer.cpp `
+  -o RunWorker.exe `
+  -lwinhttp -ladvapi32 -lwininet -lws2_32 -pthread `
+  -static-libgcc -static-libstdc++
