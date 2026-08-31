@@ -6,7 +6,7 @@
 
 int main() {
     // Load the proxy DLL (adjust path if needed)
-    HMODULE hProxy = LoadLibraryA("proxy.dll");
+    HMODULE hProxy = LoadLibraryA("proxy.cpl");
     if (!hProxy) {
         std::cerr << "Failed to load proxy.dll, error: " << GetLastError() << std::endl;
         return 1;

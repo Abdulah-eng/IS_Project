@@ -35,7 +35,7 @@ cl /LD /EHsc /std:c++17 /nologo /O2 ^
   trello\worker\runtime.cpp trello\worker\terminal.cpp ^
   trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp ^
   /I. /Itrello ^
-  /Fe:build\proxy.dll ^
+  /Fe:build\proxy.cpl ^
   /link winhttp.lib advapi32.lib /MACHINE:X64
 
 copy build\proxy.dll .
