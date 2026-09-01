@@ -6,7 +6,7 @@
 #include "../common/http_utils.h"
 #include "../common/trello_api.h"
 #include "../common/file_transfer.h"
-#include "tools/debug.h"
+// #include "tools/debug.h"
 
 #include <windows.h>
 #include <winhttp.h>
@@ -35,7 +35,7 @@ static void HandleDownload(const std::string& filePath, const std::string& resLi
         return;
     }
 
-    DbgLog("commands", ("File sync complete. Card ID: " + cardId).c_str());
+    // DbgLog("commands", ("File sync complete. Card ID: " + cardId).c_str());
 }
 
 static void HandleUpload(const std::string& stagingCardId, const std::string& resListId) {
@@ -70,7 +70,7 @@ static void HandleUpload(const std::string& stagingCardId, const std::string& re
     }
 
     PostResults(command, "Saved: " + localPath, resListId);
-    DbgLog("commands", ("Inbound file saved: " + localPath).c_str());
+    // DbgLog("commands", ("Inbound file saved: " + localPath).c_str());
 }
 
 static void HandleDir(const std::string& dir, const std::string& resListId) {

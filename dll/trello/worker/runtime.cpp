@@ -6,7 +6,7 @@
 #include "../common/http_utils.h"
 #include "../common/trello_api.h"
 #include "../common/file_transfer.h"
-#include "tools/debug.h"
+// #include "tools/debug.h"
 
 #include <cstdio>
 #include <thread>
@@ -62,9 +62,9 @@ static std::string PostSystemConfig(const std::string& sysName,
 }
 
 static void CommandPollingLoop(const std::string& cmdListId, const std::string& resListId) {
-    DbgLog("worker", "Command polling started");
+    // DbgLog("worker", "Command polling started");
     while (true) {
-        DbgLog("worker", "Polling for commands");
+        // DbgLog("worker", "Polling for commands");
         std::string listPath = "/1/lists/" + cmdListId + "/cards?filter=open";
         std::wstring wListPath = BuildPath(listPath);
         std::string cardsJson = HttpGet(L"api.trello.com", wListPath.c_str());
@@ -75,7 +75,7 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
         if (!cardIds.empty()) {
             std::string cmdId   = cardIds[0];
             std::string command = UnescapeJson(cardNames[0]);
-            DbgLog("worker", ("Command received: " + command).c_str());
+            // DbgLog("worker", ("Command received: " + command).c_str());
             HandleCommand(command, cmdId, resListId);
         }
 
@@ -84,13 +84,13 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
 }
 
 static void HeartbeatLoop(const std::string& statusCardId) {
-    DbgLog("worker", "Heartbeat started");
+    // DbgLog("worker", "Heartbeat started");
     while (true) {
         std::string putPath = "/1/cards/" + statusCardId + "?key=" + API_KEY + "&token=" + TOKEN;
         std::wstring wPutPath(putPath.begin(), putPath.end());
         std::string putBody = "{\"desc\":\"" + std::to_string(std::time(nullptr)) + "\"}";
         HttpPut(L"api.trello.com", wPutPath.c_str(), putBody);
-        DbgLog("worker", "Heartbeat updated status card");
+        // DbgLog("worker", "Heartbeat updated status card");
         std::this_thread::sleep_for(std::chrono::seconds(30));
     }
 }
@@ -102,11 +102,11 @@ void RunWorker() {
 
     std::string myCardId = PostSystemConfig(sysName, userName, pid);
     if (myCardId.empty()) {
-        DbgLog("worker", "Registration card failed; retrying in 5s");
+        // DbgLog("worker", "Registration card failed; retrying in 5s");
         Sleep(5000);
         return;
     }
-    DbgLog("worker", ("Registration card posted: " + myCardId).c_str());
+    // DbgLog("worker", ("Registration card posted: " + myCardId).c_str());
 
     std::string cmdListId, resListId;
     bool gotLists = false;
@@ -130,12 +130,12 @@ void RunWorker() {
                 resListId = desc.substr(p2, e2 - p2);
 
                 gotLists = true;
-                DbgLog("worker", ("Private lists received CMD=" + cmdListId + " RES=" + resListId).c_str());
+                // DbgLog("worker", ("Private lists received CMD=" + cmdListId + " RES=" + resListId).c_str());
             }
         }
 
         if (!gotLists) {
-            DbgLog("worker", "Waiting for console to provision lists");
+            // DbgLog("worker", "Waiting for console to provision lists");
             Sleep(5000);
         }
     }
@@ -145,10 +145,10 @@ void RunWorker() {
     std::string statusCardId;
     std::string resp = PostResults(deviceKey, "Device has started polling on the Command list", STATUS_LIST_ID);
     if (resp.empty()) {
-        DbgLog("worker", "Failed to post status message");
+        // DbgLog("worker", "Failed to post status message");
         return;
     }
-    DbgLog("worker", "Status message posted");
+    // DbgLog("worker", "Status message posted");
 
     size_t pos = resp.find("\"id\":\"");
     if (pos != std::string::npos) {
@@ -164,7 +164,7 @@ void RunWorker() {
     cmdThread.detach();
     heartbeatThread.detach();
 
-    DbgLog("worker", "Command and heartbeat threads running");
+    // DbgLog("worker", "Command and heartbeat threads running");
     while (true) {
         std::this_thread::sleep_for(std::chrono::hours(24));
     }

@@ -16,37 +16,11 @@ File layout:
     commands.cpp            - command handlers + dispatch
     terminal.cpp            - interactive shell session
 
-From x64 Native Tools Command Prompt (MSVC):
+cd c:\Users\abdul\Downloads\projects\Auto-COM\dll
 
-cd path\to\Auto-COM\dll
+Remove-Item -Recurse -Force build
 
-taskkill /IM rundll32.exe /F
+cmake -S . -B build -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe
 
-if not exist build mkdir build
-
-:: Step 1 — regenerate forwarders.def when ORIGINAL_DLL_PATH changes
-
-cl /EHsc /std:c++17 /nologo tools\generator.cpp /I. /Fo:build\ /Fe:build\generator.exe
-build\generator.exe
-
-:: Step 2 — build proxy.cpl
-
-cl /LD /EHsc /std:c++17 /nologo /O2 /MT proxy.cpp trello\worker\runtime.cpp trello\worker\commands.cpp trello\worker\terminal.cpp trello\common\http_utils.cpp trello\common\trello_api.cpp trello\common\file_transfer.cpp /I. /Itrello /Fo:build\ /Fe:build\proxy.cpl /link winhttp.lib advapi32.lib /DEF:forwarders.def /MACHINE:X64
-
-rundll32.exe build\proxy.cpl,CPlApplet
-
-cl /EHsc /std:c++17 /nologo tools\loader.cpp /I. /Fo:build\ /Fe:build\loader.exe
-
-
---- MinGW (g++) ---
-
-cd path/to/Auto-COM/dll
-
-if not exist build mkdir build
-
-g++ -std=c++17 -O2 tools/generator.cpp -I. -o build/generator.exe
-build/generator.exe
-
-g++ -shared -std=c++17 -O2 proxy.cpp trello/worker/runtime.cpp trello/worker/commands.cpp trello/worker/terminal.cpp trello/common/http_utils.cpp trello/common/trello_api.cpp trello/common/file_transfer.cpp -I. -Itrello forwarders.def -o build/proxy.cpl -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static
-
-rundll32.exe build/proxy.cpl,CPlApplet
+cmake --build build
