@@ -1,9 +1,37 @@
-Run this in x64 Native Tools for Visual Studio Command Prompt
+COM-proxy build for proxyDLL/testing/.
 
-cd C:\Users\abdul\Downloads\projects\Auto-COM\proxyDLL
-g++ -std=c++17 -O2 -Wall -Wextra build_proxy.cpp -o build_proxy.exe -static -mconsole
-py -3 -m pip install pefile
-.\build_proxy.exe C:\Windows\system32\desktopshellext.dll
-.\build_proxy.exe C:\Windows\system32\desktopshellext.dll build desktopshellext
+Workflow:
 
-.\build_proxy.exe "C:\Windows\System32\ClipboardServer.dll" "C:\Users\abdul\Downloads\projects\Auto-COM\proxyDLL\build\ClipboardServer"
+  1. export.cpp  -> forwarders.def  (parses ORIGINAL_DLL_PATH exports)
+  2. dll.cpp + forwarders.def -> proxy DLL (PROXY_DLL_NAME from config.h)
+
+
+
+All build artifacts (CMake cache, tools, forwarders.def, proxy DLL) go in
+build/<original_dll_basename>/ (e.g. build/ActivationManager/).
+
+To target a different original DLL:
+  1. Edit config.h (ORIGINAL_DLL_PATH, CLSID, PROXY_DLL_NAME)
+  2. Use -B build/<new_original_dll_basename> so each target has its own folder
+
+cd c:\Users\abdul\Downloads\projects\Auto-COM\proxyDLL
+
+Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
+
+cmake -S . -B build/<folder_name> -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe
+
+cmake --build build/<folder_name>
+
+# Result: build/<folder_name>/forwarders.def
+#         build/<folder_name>/update.dll
+#         build/<folder_name>/tools/export_generator.exe
+
+
+
+# Example for a different DLL (after editing config.h):
+# cmake -S . -B build/ClipboardServer -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release `
+#   -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe
+
+# cmake --build build/ClipboardServer
+
