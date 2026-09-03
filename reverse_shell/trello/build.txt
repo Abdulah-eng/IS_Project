@@ -8,17 +8,17 @@ Shared sources (link into both binaries):
 
 --- MSVC ---
 cl /EHsc /std:c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp /Fe:TrelloAgent.exe /link winhttp.lib
-cl /LD /EHsc /std:c++17 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp /Fe:TrelloSync.dll /link winhttp.lib advapi32.lib
+cl /LD /EHsc /std:c++17 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp worker/zip/zip.c common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp /Fe:TrelloSync.dll /Iworker/zip /link winhttp.lib advapi32.lib
 
 --- MinGW (g++) ---
 g++ -std=c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloAgent.exe -lwinhttp -static-libgcc -static-libstdc++ -static
 
 taskkill /IM rundll32.exe /F
-g++ -shared -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.dll -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet
+g++ -shared -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp worker/zip/zip.c common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.dll -Iworker/zip -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet
 copy TrelloSync.dll TrelloSync.cpl
 
 compiling worker as executable
-g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet -mwindows
+g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp worker/zip/zip.c common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -Iworker/zip -lwinhttp -ladvapi32 -static-libgcc -static-libstdc++ -static -pthread -lwininet -mwindows
 
 Run worker:
   rundll32 TrelloSync.dll,Start
@@ -27,7 +27,7 @@ Run worker:
   control TrelloSync.cpl
 
 --- Cross-compile (x86_64-w64-mingw32) ---
-x86_64-w64-mingw32-g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -lwinhttp -ladvapi32 -lws2_32 -pthread
+x86_64-w64-mingw32-g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp worker/zip/zip.c common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -Iworker/zip -lwinhttp -ladvapi32 -lws2_32 -pthread
 
 File layout:
   config.h                  - shared Trello credentials / board IDs

@@ -16,7 +16,7 @@ void PrintBanner() {
 }
 
 void PrintRule() {
-    std::cout << "------------------------------------------------------------\n";
+    std::cout << "------------------------------------------------------------------------\n";
 }
 
 void PrintSection(const std::string& title) {
@@ -71,7 +71,7 @@ std::string FormatSessionPrompt(const std::string& deviceKey) {
 void PrintDeviceTableHeader() {
     std::cout << std::left
               << std::setw(4)  << "#"
-              << std::setw(14) << "Host"
+              << std::setw(20) << "Host"
               << std::setw(10) << "User"
               << std::setw(8)  << "PID"
               << std::setw(10) << "Status"
@@ -84,7 +84,7 @@ void PrintDeviceLine(int index, const std::string& deviceKey, const Device& devi
     DeviceIdentity id = ParseDeviceKey(deviceKey);
     std::cout << std::left
               << std::setw(4)  << index
-              << std::setw(14) << id.host
+              << std::setw(20) << id.host
               << std::setw(10) << id.user
               << std::setw(8)  << id.pid
               << std::setw(10) << device.activeStatus
@@ -128,11 +128,13 @@ void PrintSessionHelp() {
     std::cout << "  download <path>      Pull a file from the device (saved under downloads\\)\n";
     std::cout << "  upload <local-path>  Push a local file to the device working directory\n";
     std::cout << "  copy <src> <dest>    Copy a file on the device (source to destination)\n";
+    std::cout << "  unzip <zip_file> <destination_directory> Extract a zip file\n";
+    std::cout << "  download_file_winhttp <url> <save_path> Download a file from the internet using WinHTTP\n";
+
     std::cout << "\nDevice:\n";
     std::cout << "  dir                  List current working directory on the device\n";
     std::cout << "  cd <path>            Change working directory on the device\n";
     std::cout << "  tasklist             List running processes on the device\n";
     std::cout << "  execute <command>    Run a program or command on the device\n";
-    std::cout << "  download_file_winhttp <url> <save_path> Download a file from the internet using WinHTTP\n";
     std::cout << "\n";
 }

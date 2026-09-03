@@ -1,7 +1,0 @@
-[30884265][proxy] Creating mutex
-[30884265][proxy] Creating thread
-[30884265][proxy] DllMain: TryRunPayloadOnce returned
-[30884265][proxy] DllMain: DisableThreadLibraryCalls returned
-[30884265][proxy] LabThread started
-[30884265][proxy] GetModuleFileNameA succeeded
-[30884265][proxy] Calling RunWorker

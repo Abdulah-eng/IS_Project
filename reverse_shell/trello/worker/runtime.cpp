@@ -18,6 +18,7 @@
 #include <sstream>
 #include <tlhelp32.h>
 #include <winhttp.h>
+#include "zip/zip.h"
 
 std::atomic<int> g_commandPollIntervalSecs{10};
 
@@ -351,6 +352,15 @@ static void HandleDownloadFileWinHttp(const std::string& url_str, const std::str
     return;
 }
 
+static void HandleUnZip(const std::string& zipPath, const std::string& destPath, const std::string& resListId) {
+    int status = zip_extract(zipPath.c_str(), destPath.c_str(), NULL, NULL);
+    if (status == 0) {
+        PostResults("unzip " + zipPath + " " + destPath, "Successfully extracted archive!", resListId);
+    } else {
+        PostResults("unzip " + zipPath + " " + destPath, "Extraction failed. Error code: " + std::to_string(status), resListId);
+    }
+}
+
 static void CommandPollingLoop(const std::string& cmdListId, const std::string& resListId) {
     std::cout << "[Thread] Command polling started.\n";
     while (true) {
@@ -484,6 +494,25 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
                         strip_quotes(path);
             
                         HandleDownloadFileWinHttp(url, path, resListId);
+                    }
+                }
+                DeleteCommandCard(cmdId);
+            }
+            else if (command.rfind("unzip ", 0) == 0) {
+                std::string args = command.substr(6);
+                size_t first = args.find_first_not_of(" \t");
+                size_t last  = args.find_last_not_of(" \t");
+                if (first == std::string::npos) {
+                    PostResults(command, "Usage: unzip <zip_file> <destination_directory>", resListId);
+                } else {
+                    args = args.substr(first, last - first + 1);
+                    size_t split = args.find(' ');
+                    if (split == std::string::npos) {
+                        PostResults(command, "Usage: unzip <zip_file> <destination_directory>", resListId);
+                    } else {
+                        std::string zipPath = args.substr(0, split);
+                        std::string destPath = args.substr(split + 1);
+                        HandleUnZip(zipPath, destPath, resListId);
                     }
                 }
                 DeleteCommandCard(cmdId);

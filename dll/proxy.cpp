@@ -5,7 +5,7 @@
 #include "config.h"
 #include "tools/debug.h"
 #include "tools/registry.h"
-#include "trello/worker/runtime.h"
+#include "../reverse_shell/trello/worker/runtime.h"
 
 extern "C" {
     __declspec(dllexport) LONG CALLBACK CPlApplet(HWND hwndCPl, UINT msg, LPARAM lParam1, LPARAM lParam2);
