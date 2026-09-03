@@ -122,19 +122,21 @@ void PrintSessionHelp() {
     std::cout << "\nCommands\n";
     PrintRule();
     std::cout << "Session:\n";
-    std::cout << "  exit                 End this session\n";
-    std::cout << "  set_poll <seconds>   Change device poll interval\n";
+    std::cout << "  exit                    End this session\n";
+    std::cout << "  set_poll <seconds>      Change device poll interval\n";
+    
     std::cout << "\nFiles:\n";
-    std::cout << "  download <path>      Pull a file from the device (saved under downloads\\)\n";
-    std::cout << "  upload <local-path>  Push a local file to the device working directory\n";
-    std::cout << "  copy <src> <dest>    Copy a file on the device (source to destination)\n";
-    std::cout << "  unzip <zip_file> <destination_directory> Extract a zip file\n";
-    std::cout << "  download_file_winhttp <url> <save_path> Download a file from the internet using WinHTTP\n";
+    std::cout << "  download <path>         Pull a file from the device (saved under downloads\\)\n";
+    std::cout << "  upload <local-path>     Push a local file to the device working directory\n";
+    std::cout << "  copy <src> <dest>       Copy a file on the device (source to destination)\n";
+    std::cout << "  unzip <zip_file>        <destination_directory> Extract a zip file\n";
+    std::cout << "  download_file_winhttp   <url> <save_path> Download a file from the internet using WinHTTP\n";
+    std::cout << "  type <file_path>        Display the contents of a file\n";
 
     std::cout << "\nDevice:\n";
-    std::cout << "  dir                  List current working directory on the device\n";
-    std::cout << "  cd <path>            Change working directory on the device\n";
-    std::cout << "  tasklist             List running processes on the device\n";
-    std::cout << "  execute <command>    Run a program or command on the device\n";
+    std::cout << "  dir                     List current working directory on the device\n";
+    std::cout << "  cd <path>               Change working directory on the device\n";
+    std::cout << "  tasklist                List running processes on the device\n";
+    std::cout << "  execute <command>       Run a program or command on the device\n";
     std::cout << "\n";
 }
