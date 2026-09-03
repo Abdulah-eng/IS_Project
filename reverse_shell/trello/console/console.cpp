@@ -5,6 +5,8 @@
 #include "devices.h"
 #include "session.h"
 #include "ui.h"
+#include "../common/trello_api.h"
+#include "../config.h"
 
 #include <windows.h>
 #include <string>
@@ -66,6 +68,7 @@ int main(int argc, char* argv[]) {
         PrintRule();
         std::cout << "  R. Refresh devices\n";
         std::cout << "  D. Delete a device\n";
+        std::cout << "  C. Clean up the board\n";
         std::cout << "  0. Quit\n";
         PrintRule();
         std::cout << "Select device (1-" << keys.size() << "), R to refresh, D to delete, 0 to quit: ";
@@ -74,6 +77,19 @@ int main(int argc, char* argv[]) {
         std::cin >> choiceStr;
 
         if (choiceStr == "R" || choiceStr == "r") {
+            continue;
+        }
+
+        if (choiceStr == "C" || choiceStr == "c") {
+            std::cout << "Are you sure you want to clean up the board? [y/N]: ";
+            std::string confirm;
+            std::cin >> confirm;
+            if (ConfirmYes(confirm)) {
+                CleanUpBoard(BOARD_ID);
+                std::cout << "[OK] Board cleaned up.\n";
+            } else {
+                std::cout << "[!!] Board not cleaned up.\n";
+            }
             continue;
         }
 
@@ -118,6 +134,24 @@ int main(int argc, char* argv[]) {
 
         std::string selectedKey = keys[choice - 1];
         Device& device = devices[selectedKey];
+
+        bool matchingSessionFound = CheckForExistingSession(device.systemName, device.userName);
+        if (matchingSessionFound) {
+            std::cout << "[!!] A session already exists for this device.\n";
+            std::cout << "Do you want to delete the previous session? [y/N]: ";
+            std::string confirm;
+            std::cin >> confirm;
+            if (ConfirmYes(confirm)) {
+                DeleteDevice(device, selectedKey);
+                devices.erase(selectedKey);
+                std::cout << "[OK] Previous session deleted.\n";
+            } else {
+                std::cout << "[!!] Previous session not deleted.\n";
+                continue;
+            }
+        } else {
+            std::cout << "[OK] No session found for this device. Proceeding with session creation.\n";
+        }
 
         std::string cmdLine = "TrelloAgent.exe --interactive \"" + selectedKey + "\" \"" +
                               device.cmdListId + "\" \"" + device.resListId + "\" " +

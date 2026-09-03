@@ -193,3 +193,69 @@ bool UpdateCardDesc(const std::string& cardId, const std::string& description) {
     std::string resp = HttpPut(L"api.trello.com", wUrlPath.c_str(), jsonBody);
     return !resp.empty();
 }
+
+// clean up the board by deleting all the lists in the board except for STATUS_LIST_ID and RESULTS_LIST_ID
+// and then deleting all the cards in the STATUS_LIST_ID and RESULTS_LIST_ID
+void CleanUpBoard(const std::string& boardId) {
+    std::string listPath = "/1/boards/" + boardId + "/lists?filter=open";
+    std::wstring wListPath = BuildPath(listPath);
+    std::string listsJson = HttpGet(L"api.trello.com", wListPath.c_str());
+    std::vector<std::string> listIds = JsonExtractArrayStrings(listsJson, "id");
+    for (const std::string& listId : listIds) {
+        if (listId != STATUS_LIST_ID && listId != RESULTS_LIST_ID) {
+            std::string listPath = "/1/lists/" + listId;
+            std::wstring wListPath = BuildPath(listPath);
+            HttpDelete(L"api.trello.com", wListPath.c_str());
+        }
+    }
+    DeleteAllCardsInList(STATUS_LIST_ID);
+    DeleteAllCardsInList(RESULTS_LIST_ID);
+}
+
+// before starting the session, check whether there exists the same systemName and userName in the RESULTS_LIST_ID or STATUS_LIST_ID or having the list with the same name systemName | userName | some pid : command or systemName | userName | some pid : result
+// if yes, delete the list and all the cards in it
+
+// the list are in this form ABDULLAH:abdul:13672:Results or ABDULLAH:abdul:13672:Commands
+bool CheckForExistingSession(const std::string& systemName, const std::string& userName) {
+    bool matchingListFound = false;
+    bool matchingStatusCardFound = false;
+    bool matchingResultsCardFound = false;
+
+
+    std::string listPath = "/1/boards/" + BOARD_ID + "/lists?filter=open";
+    std::wstring wListPath = BuildPath(listPath);
+    std::string listsJson = HttpGet(L"api.trello.com", wListPath.c_str());
+    std::vector<std::string> listIds = JsonExtractArrayStrings(listsJson, "id");
+    std::vector<std::string> listNames = JsonExtractArrayStrings(listsJson, "name");
+    std::string matchingCardPrefix = systemName + "|" + userName + "|";
+    std::string matchingListPrefix = systemName + ":" + userName + ":";
+    for (size_t i = 0; i < listNames.size(); ++i) {
+        if (listNames[i].find(matchingListPrefix) == 0) {
+            matchingListFound = true;
+        }
+    }
+    // iterating through the STATUS_LIST_ID and checking if there is a card with the same name as the systemName | userName | some pid : command
+    std::string statusListPath = "/1/lists/" + STATUS_LIST_ID + "/cards?filter=open";
+    std::wstring wStatusListPath = BuildPath(statusListPath);
+    std::string statusCardsJson = HttpGet(L"api.trello.com", wStatusListPath.c_str());
+    std::vector<std::string> statusCardIds = JsonExtractArrayStrings(statusCardsJson, "id");
+    std::vector<std::string> statusCardNames = JsonExtractArrayStrings(statusCardsJson, "name");
+    for (size_t i = 0; i < statusCardNames.size(); ++i) {
+        if (statusCardNames[i].find(matchingCardPrefix) == 0) {
+            matchingStatusCardFound = true;
+        }
+    }
+    // iterating through the RESULTS_LIST_ID and checking if there is a card with the same name as the systemName | userName | some pid : result
+    std::string resultsListPath = "/1/lists/" + RESULTS_LIST_ID + "/cards?filter=open";
+    std::wstring wResultsListPath = BuildPath(resultsListPath);
+    std::string resultsCardsJson = HttpGet(L"api.trello.com", wResultsListPath.c_str());
+    std::vector<std::string> resultsCardIds = JsonExtractArrayStrings(resultsCardsJson, "id");
+    std::vector<std::string> resultsCardNames = JsonExtractArrayStrings(resultsCardsJson, "name");
+    for (size_t i = 0; i < resultsCardNames.size(); ++i) {
+        if (resultsCardNames[i].find(matchingCardPrefix) == 0) {
+            matchingResultsCardFound = true;
+        }
+    }
+
+    return matchingListFound || matchingStatusCardFound || matchingResultsCardFound;
+}
