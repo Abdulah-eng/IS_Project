@@ -25,4 +25,4 @@ void DeleteAllCardsInList(const std::string& listId);
 bool ArchiveList(const std::string& listId);
 void DeleteCardByNameInList(const std::string& listId, const std::string& cardName);
 void CleanUpBoard(const std::string& boardId);
-bool CheckForExistingSession(const std::string& systemName, const std::string& userName);
+std::string CheckForExistingSession(const std::string& systemName, const std::string& userName, const std::string& pid);

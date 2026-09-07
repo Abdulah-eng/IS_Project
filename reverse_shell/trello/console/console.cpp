@@ -135,15 +135,16 @@ int main(int argc, char* argv[]) {
         std::string selectedKey = keys[choice - 1];
         Device& device = devices[selectedKey];
 
-        bool matchingSessionFound = CheckForExistingSession(device.systemName, device.userName);
-        if (matchingSessionFound) {
+        std::string matchingKey = CheckForExistingSession(device.systemName, device.userName, device.pid);
+        if (!matchingKey.empty()) {
+            Device& matchingDevice = devices[matchingKey];
             std::cout << "[!!] A session already exists for this device.\n";
             std::cout << "Do you want to delete the previous session? [y/N]: ";
             std::string confirm;
             std::cin >> confirm;
             if (ConfirmYes(confirm)) {
-                DeleteDevice(device, selectedKey);
-                devices.erase(selectedKey);
+                DeleteDevice(matchingDevice, matchingKey);
+                devices.erase(matchingKey);
                 std::cout << "[OK] Previous session deleted.\n";
             } else {
                 std::cout << "[!!] Previous session not deleted.\n";

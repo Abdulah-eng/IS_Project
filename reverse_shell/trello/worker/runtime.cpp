@@ -175,6 +175,10 @@ static void HandleDir(const std::string& dir, const std::string& resListId) {
 }
 
 static void HandleCd(const std::string& dir, const std::string& resListId) {
+    if (dir.empty()) {
+        PostResults("cd", fs::current_path().string(), resListId);
+        return;
+    }
     std::error_code ec;
     fs::current_path(dir, ec);
 
@@ -476,7 +480,7 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("cd", 0) == 0) {
-                HandleCd(command.substr(3), resListId);
+                HandleCd(command.substr(2), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("tasklist", 0) == 0) {

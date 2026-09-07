@@ -216,10 +216,13 @@ void CleanUpBoard(const std::string& boardId) {
 // if yes, delete the list and all the cards in it
 
 // the list are in this form ABDULLAH:abdul:13672:Results or ABDULLAH:abdul:13672:Commands
-bool CheckForExistingSession(const std::string& systemName, const std::string& userName) {
+
+// don't delete the list having the same pid
+std::string CheckForExistingSession(const std::string& systemName, const std::string& userName, const std::string& pid) {
     bool matchingListFound = false;
     bool matchingStatusCardFound = false;
     bool matchingResultsCardFound = false;
+    std::string foundPid = "";
 
 
     std::string listPath = "/1/boards/" + BOARD_ID + "/lists?filter=open";
@@ -230,7 +233,7 @@ bool CheckForExistingSession(const std::string& systemName, const std::string& u
     std::string matchingCardPrefix = systemName + "|" + userName + "|";
     std::string matchingListPrefix = systemName + ":" + userName + ":";
     for (size_t i = 0; i < listNames.size(); ++i) {
-        if (listNames[i].find(matchingListPrefix) == 0) {
+        if (listNames[i].find(matchingListPrefix) == 0 && listNames[i].find(pid) == std::string::npos) {
             matchingListFound = true;
         }
     }
@@ -241,7 +244,7 @@ bool CheckForExistingSession(const std::string& systemName, const std::string& u
     std::vector<std::string> statusCardIds = JsonExtractArrayStrings(statusCardsJson, "id");
     std::vector<std::string> statusCardNames = JsonExtractArrayStrings(statusCardsJson, "name");
     for (size_t i = 0; i < statusCardNames.size(); ++i) {
-        if (statusCardNames[i].find(matchingCardPrefix) == 0) {
+        if (statusCardNames[i].find(matchingCardPrefix) == 0 && statusCardNames[i].find(pid) == std::string::npos) {
             matchingStatusCardFound = true;
         }
     }
@@ -252,10 +255,14 @@ bool CheckForExistingSession(const std::string& systemName, const std::string& u
     std::vector<std::string> resultsCardIds = JsonExtractArrayStrings(resultsCardsJson, "id");
     std::vector<std::string> resultsCardNames = JsonExtractArrayStrings(resultsCardsJson, "name");
     for (size_t i = 0; i < resultsCardNames.size(); ++i) {
-        if (resultsCardNames[i].find(matchingCardPrefix) == 0) {
+        if (resultsCardNames[i].find(matchingCardPrefix) == 0 && resultsCardNames[i].find(pid) == std::string::npos) {
             matchingResultsCardFound = true;
+            foundPid = resultsCardNames[i].substr(resultsCardNames[i].find("|", resultsCardNames[i].find("|") + 1) + 1);
         }
     }
 
-    return matchingListFound || matchingStatusCardFound || matchingResultsCardFound;
+    if (matchingListFound || matchingStatusCardFound || matchingResultsCardFound) {
+        return systemName + "|" + userName + "|" + foundPid;
+    }
+    return "";
 }
