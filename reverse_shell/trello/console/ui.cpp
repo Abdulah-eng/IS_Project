@@ -128,9 +128,9 @@ void PrintSessionHelp() {
     std::cout << "\nFiles:\n";
     std::cout << "  download <path>         Pull a file from the device (saved under downloads\\)\n";
     std::cout << "  upload <local-path>     Push a local file to the device working directory\n";
-    std::cout << "  copy <src> <dest>       Copy a file on the device (source to destination)\n";
-    std::cout << "  unzip <zip_file>        <destination_directory> Extract a zip file\n";
-    std::cout << "  download_file_winhttp   <url> <save_path> Download a file from the internet using WinHTTP\n";
+    std::cout << "  copy \"<src>\" \"<dest>\"       Copy a file on the device (source to destination)\n";
+    std::cout << "  unzip \"<zip_file>\" \"<destination_directory>\" Extract a zip file\n";
+    std::cout << "  download_file_winhttp   \"<url>\" \"<save_path>\" Download a file from the internet using WinHTTP\n";
     std::cout << "  type <file_path>        Display the contents of a file\n";
 
     std::cout << "\nDevice:\n";

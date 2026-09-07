@@ -452,27 +452,36 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
             }
             else if (command.rfind("copy ", 0) == 0) {
                 std::string args = command.substr(5);
-                size_t first = args.find_first_not_of(" \t");
-                size_t last  = args.find_last_not_of(" \t");
-                if (first == std::string::npos) {
-                    PostResults(command, "Usage: copy <source> <destination>", resListId);
-                } else {
-                    args = args.substr(first, last - first + 1);
-                    size_t split = args.find(' ');
-                    if (split == std::string::npos) {
-                        PostResults(command, "Usage: copy <source> <destination>", resListId);
-                    } else {
-                        std::string source = args.substr(0, split);
-                        std::string dest   = args.substr(split + 1);
-                        size_t dFirst = dest.find_first_not_of(" \t");
-                        if (dFirst == std::string::npos) {
-                            PostResults(command, "Usage: copy <source> <destination>", resListId);
-                        } else {
-                            dest = dest.substr(dFirst);
-                            HandleCopy(source, dest, resListId);
+                std::vector<std::string> tokens;
+                std::string currentToken;
+                bool inQuotes = false;
+            
+                // Parse characters while respecting double-quoted substrings
+                for (char ch : args) {
+                    if (ch == '"') {
+                        inQuotes = !inQuotes; // Toggle quote state
+                    } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
+                        if (!currentToken.empty()) {
+                            tokens.push_back(currentToken);
+                            currentToken.clear();
                         }
+                    } else {
+                        currentToken += ch;
                     }
                 }
+                
+                // Catch the final token if non-empty
+                if (!currentToken.empty()) {
+                    tokens.push_back(currentToken);
+                }
+            
+                // Validate that exactly two arguments (source and destination) were parsed
+                if (tokens.size() == 2) {
+                    HandleCopy(tokens[0], tokens[1], resListId);
+                } else {
+                    PostResults(command, "Usage: copy <source> <destination> (use quotes for paths with spaces)", resListId);
+                }
+            
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("execute ", 0) == 0) {
@@ -481,62 +490,70 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
             }
             else if (command.rfind("download_file_winhttp ", 0) == 0) {
                 std::string args = command.substr(21); // length of "download_file_winhttp " is 21
+                std::vector<std::string> tokens;
+                std::string currentToken;
+                bool inQuotes = false;
             
-                size_t first = args.find_first_not_of(" \t");
-                size_t last  = args.find_last_not_of(" \t");
-                if (first == std::string::npos) {
-                    PostResults(command, "Usage: download_file_winhttp <url> <save_path>", resListId);
-                } else {
-                    args = args.substr(first, last - first + 1);
-            
-                    size_t split = args.find(' ');
-                    if (split == std::string::npos) {
-                        PostResults(command, "Usage: download_file_winhttp <url> <save_path>", resListId);
-                    } else {
-                        std::string url  = args.substr(0, split);
-                        std::string path = args.substr(split + 1);
-            
-                        // Trim leading spaces from path
-                        size_t pathFirst = path.find_first_not_of(" \t");
-                        if (pathFirst != std::string::npos) {
-                            path = path.substr(pathFirst);
-                        } else {
-                            PostResults(command, "Usage: download_file_winhttp <url> <save_path>", resListId);
-                            DeleteCommandCard(cmdId);
-                            continue;
+                // Parse characters while respecting double-quoted substrings
+                for (char ch : args) {
+                    if (ch == '"') {
+                        inQuotes = !inQuotes; // Toggle quote state
+                    } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
+                        if (!currentToken.empty()) {
+                            tokens.push_back(currentToken);
+                            currentToken.clear();
                         }
-            
-                        // Strip surrounding double quotes if present
-                        auto strip_quotes = [](std::string& s) {
-                            if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
-                                s = s.substr(1, s.size() - 2);
-                            }
-                        };
-                        strip_quotes(url);
-                        strip_quotes(path);
-            
-                        HandleDownloadFileWinHttp(url, path, resListId);
+                    } else {
+                        currentToken += ch;
                     }
                 }
+                
+                // Catch the final token if non-empty
+                if (!currentToken.empty()) {
+                    tokens.push_back(currentToken);
+                }
+            
+                // Validate that exactly two arguments (source and destination) were parsed
+                if (tokens.size() == 2) {
+                    HandleCopy(tokens[0], tokens[1], resListId);
+                } else {
+                    PostResults(command, "Usage: download_file_winhttp <url> <save_path> (use quotes for paths with spaces)", resListId);
+                }
+            
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("unzip ", 0) == 0) {
                 std::string args = command.substr(6);
-                size_t first = args.find_first_not_of(" \t");
-                size_t last  = args.find_last_not_of(" \t");
-                if (first == std::string::npos) {
-                    PostResults(command, "Usage: unzip <zip_file> <destination_directory>", resListId);
-                } else {
-                    args = args.substr(first, last - first + 1);
-                    size_t split = args.find(' ');
-                    if (split == std::string::npos) {
-                        PostResults(command, "Usage: unzip <zip_file> <destination_directory>", resListId);
+                std::vector<std::string> tokens;
+                std::string currentToken;
+                bool inQuotes = false;
+            
+                // Parse characters while respecting double-quoted substrings
+                for (char ch : args) {
+                    if (ch == '"') {
+                        inQuotes = !inQuotes; // Toggle quote state
+                    } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
+                        if (!currentToken.empty()) {
+                            tokens.push_back(currentToken);
+                            currentToken.clear();
+                        }
                     } else {
-                        std::string zipPath = args.substr(0, split);
-                        std::string destPath = args.substr(split + 1);
-                        HandleUnZip(zipPath, destPath, resListId);
+                        currentToken += ch;
                     }
                 }
+                
+                // Catch the final token if non-empty
+                if (!currentToken.empty()) {
+                    tokens.push_back(currentToken);
+                }
+            
+                // Validate that exactly two arguments (source and destination) were parsed
+                if (tokens.size() == 2) {
+                    HandleUnZip(tokens[0], tokens[1], resListId);
+                } else {
+                    PostResults(command, "Usage: unzip <zip_file> <destination_directory> (use quotes for paths with spaces)", resListId);
+                }
+            
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("type ", 0) == 0) {
