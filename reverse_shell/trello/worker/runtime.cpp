@@ -121,18 +121,51 @@ static void HandleUpload(const std::string& stagingCardId, const std::string& re
 
 namespace fs = std::filesystem;
 
+// Helper to convert std::filesystem::file_time_type to std::time_t (C++17 safe)
+template <typename TP>
+static std::time_t to_time_t(TP tp) {
+    using namespace std::chrono;
+    auto sctp = time_point_cast<system_clock::duration>(tp - TP::clock::now() + system_clock::now());
+    return system_clock::to_time_t(sctp);
+}
+
 static void HandleDir(const std::string& dir, const std::string& resListId) {
     std::ostringstream output;
 
     try {
-        fs::path cwd = fs::current_path();
-        
-        // Streaming a fs::path directly wraps it in quotation marks
-        output << "Current working directory: " << cwd << "\n\nContents:\n";
+        // Use the passed directory path if non-empty; fallback to current directory
+        fs::path targetDir = dir.empty() ? fs::current_path() : fs::path(dir);
 
-        for (const auto& entry : fs::directory_iterator(cwd)) {
-            std::string type = entry.is_directory() ? "[DIR] " : "[FILE] ";
-            output << type << entry.path().filename().string() << '\n';
+        output << "Directory: " << targetDir << "\n\n";
+        
+        // Table Header
+        output << std::left  << std::setw(21) << "Date Modified"
+               << std::left  << std::setw(10) << "Type"
+               << std::right << std::setw(12) << "Size (Bytes)" << "  "
+               << "Name\n";
+        output << std::string(60, '-') << "\n";
+
+        for (const auto& entry : fs::directory_iterator(targetDir)) {
+            // 1. Get Last Modified Date
+            std::time_t ctime = to_time_t(entry.last_write_time());
+            std::tm* localTime = std::localtime(&ctime);
+
+            output << std::put_time(localTime, "%Y-%m-%d %H:%M:%S") << "  ";
+
+            // 2. Type & File Size
+            if (entry.is_directory()) {
+                output << std::left  << std::setw(10) << "[DIR]"
+                       << std::right << std::setw(12) << "<DIR>" << "  ";
+            } else if (entry.is_regular_file()) {
+                output << std::left  << std::setw(10) << "[FILE]"
+                       << std::right << std::setw(12) << entry.file_size() << "  ";
+            } else {
+                output << std::left  << std::setw(10) << "[OTHER]"
+                       << std::right << std::setw(12) << "-" << "  ";
+            }
+
+            // 3. Filename
+            output << entry.path().filename().string() << '\n';
         }
     } catch (const fs::filesystem_error& e) {
         output << "Error: " << e.what() << '\n';
