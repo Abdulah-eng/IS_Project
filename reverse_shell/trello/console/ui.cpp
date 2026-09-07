@@ -118,25 +118,33 @@ std::vector<std::string> SortDeviceKeys(const std::map<std::string, Device>& dev
     return keys;
 }
 
-void PrintSessionHelp() {
-    std::cout << "\nCommands\n";
-    PrintRule();
-    std::cout << "Session:\n";
-    std::cout << "  exit                    End this session\n";
-    std::cout << "  set_poll <seconds>      Change device poll interval\n";
-    
-    std::cout << "\nFiles:\n";
-    std::cout << "  download <path>         Pull a file from the device (saved under downloads\\)\n";
-    std::cout << "  upload <local-path>     Push a local file to the device working directory\n";
-    std::cout << "  copy \"<src>\" \"<dest>\"       Copy a file on the device (source to destination)\n";
-    std::cout << "  unzip \"<zip_file>\" \"<destination_directory>\" Extract a zip file\n";
-    std::cout << "  download_file_winhttp   \"<url>\" \"<save_path>\" Download a file from the internet using WinHTTP\n";
-    std::cout << "  type <file_path>        Display the contents of a file\n";
+static void PrintHelpEntry(const std::string& command, const std::string& description) {
+    std::cout << "  " << std::left << std::setw(36) << command << description << "\n";
+}
 
-    std::cout << "\nDevice:\n";
-    std::cout << "  dir                     List current working directory on the device\n";
-    std::cout << "  cd <path>               Change working directory on the device\n";
-    std::cout << "  tasklist                List running processes on the device\n";
-    std::cout << "  execute <command>       Run a program or command on the device\n";
+void PrintSessionHelp() {
     std::cout << "\n";
+    PrintSection("Interactive Session Commands");
+
+    std::cout << "- Session\n";
+    PrintHelpEntry("exit", "- End this session");
+    PrintHelpEntry("help, ?", "- Show this help");
+    PrintHelpEntry("set_poll <seconds>", "- Change device poll interval");
+
+    std::cout << "\n - Files\n";
+    PrintHelpEntry("download <path>", "- Pull a file from the device (saved under downloads\\)");
+    PrintHelpEntry("upload <local-path>", "- Push a local file to the device working directory");
+    PrintHelpEntry("copy \"<src>\" \"<dest>\"", "- Copy a file on the device");
+    PrintHelpEntry("unzip \"<zip>\" \"<dest>\"", "- Extract a zip archive on the device");
+    PrintHelpEntry("download_file_winhttp \"<url>\" \"<path>\"", "- Download a file from the internet");
+    PrintHelpEntry("type <file_path>", "- Display the contents of a file");
+
+    std::cout << "\n - Device\n";
+    PrintHelpEntry("dir", "- List current working directory");
+    PrintHelpEntry("cd <path>", "- Change working directory");
+    PrintHelpEntry("tasklist", "- List running processes");
+    PrintHelpEntry("execute <command>", "- Run a program or shell command");
+
+    PrintRule();
+    std::cout << "- Any other input is sent to the device as a remote command.\n\n";
 }

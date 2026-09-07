@@ -148,7 +148,6 @@ int main(int argc, char* argv[]) {
                 std::cout << "[OK] Previous session deleted.\n";
             } else {
                 std::cout << "[!!] Previous session not deleted.\n";
-                continue;
             }
         } else {
             std::cout << "[OK] No session found for this device. Proceeding with session creation.\n";
