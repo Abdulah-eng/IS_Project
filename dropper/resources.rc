@@ -1,4 +1,4 @@
 #include "resource.h"
 
-IDR_EMBEDDED_DLL RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\proxyDLL\\testing\\build\\ActivationManager\\update.dll"
-IDR_EMBEDDED_EXE RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\proxyDLL\\testing\\MessageBox.exe"
+IDR_EMBEDDED_DLL RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\proxyDLL\\build\\ActivationManager\\update.dll"
+IDR_EMBEDDED_EXE RCDATA "C:\\Users\\abdul\\Downloads\\projects\\Auto-COM\\reverse_shell\\trello\\TrelloSync.exe"
