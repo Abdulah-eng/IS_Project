@@ -4,7 +4,7 @@
 #include "runtime.h"
 
 #include <windows.h>
-// #include <cpl.h>
+#include <cpl.h>
 #include <cstring>
 
 // #ifndef CPL_DEFICON
