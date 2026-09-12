@@ -151,6 +151,30 @@ static std::string StripEnclosingQuotes(const std::string& args) {
     return args;
 }
 
+static std::vector<std::string> TokenizeShellArgs(const std::string& args) {
+    std::vector<std::string> tokens;
+    std::string current;
+    bool inQuotes = false;
+
+    for (char ch : args) {
+        // If the character is a quote, toggle the inQuotes flag.
+        if (ch == '"') {
+            inQuotes = !inQuotes;
+        } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
+            if (!current.empty()) {
+                tokens.push_back(current);
+                current.clear();
+            }
+        } else {
+            // If the character is not a space or tab and not in quotes, add it to the current token.
+            current += ch;
+        }
+    }
+    // If the current token is not empty, add it to the tokens vector.
+    if (!current.empty()) tokens.push_back(current);
+    return tokens;
+}
+
 // Extracts and cleans the argument portion following a command name (e.g., retrieving "/usr/bin" from cd "/usr/bin").
 static std::string ExtractShellCommandArgs(const std::string& command, const std::string& cmdName) {
     // Checks if the command string is shorter than the command name. If it is, it returns an empty string.
@@ -160,7 +184,22 @@ static std::string ExtractShellCommandArgs(const std::string& command, const std
     // Trims leading spaces from the command string.
     std::string rest = TrimShellLeadingSpace(command.substr(cmdName.size()));
     // Strips enclosing quotes from the command string.
-    return StripEnclosingQuotes(rest);
+    return rest;
+}
+
+static bool ParseTwoShellArgs(const std::string& command,
+    const std::string& cmdName,
+    std::string& first,
+    std::string& second) {
+        std::string args = ExtractShellCommandArgs(command, cmdName);
+        if (args.empty()) return false;
+
+        std::vector<std::string> tokens = TokenizeShellArgs(args);
+        if (tokens.size() != 2) return false;
+
+        first  = StripEnclosingQuotes(tokens[0]);
+        second = StripEnclosingQuotes(tokens[1]);
+        return true;
 }
 
 // Checks if a command string matches a specific command name and is followed by a space or tab.
@@ -536,11 +575,11 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("download ", 0) == 0) {
-                HandleDownload(command.substr(9), resListId);
+                HandleDownload(ExtractShellCommandArgs(command, "download"), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("upload ", 0) == 0) {
-                HandleUpload(command.substr(7), resListId);
+                HandleUpload(ExtractShellCommandArgs(command, "upload"), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (IsShellCommand(command, "dir")) {
@@ -551,46 +590,35 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
                 HandleCd(ExtractShellCommandArgs(command, "cd"), resListId);
                 DeleteCommandCard(cmdId);
             }
+            else if (IsShellCommand(command, "copy")) {
+                std::string src, dst;
+                if (ParseTwoShellArgs(command, "copy", src, dst)) {
+                    PostResults(command, "Copying " + src + " to " + dst, resListId);
+                    HandleCopy(src, dst, resListId);
+                } else {
+                    PostResults(command,
+                        "Usage: copy <source> <destination> (use quotes for paths with spaces)",
+                        resListId);
+                }
+                DeleteCommandCard(cmdId);
+            }
+            else if (IsShellCommand(command, "unzip")) {
+                std::string zipPath, destPath;
+                if (ParseTwoShellArgs(command, "unzip", zipPath, destPath)) {
+                    HandleUnZip(zipPath, destPath, resListId);
+                } else {
+                    PostResults(command,
+                        "Usage: unzip <zip_file> <destination_directory> (use quotes for paths with spaces)",
+                        resListId);
+                }
+                DeleteCommandCard(cmdId);
+            }
             else if (command.rfind("tasklist", 0) == 0) {
                 HandleTaskList(resListId);
                 DeleteCommandCard(cmdId);
             }
-            else if (command.rfind("copy ", 0) == 0) {
-                std::string args = command.substr(5);
-                std::vector<std::string> tokens;
-                std::string currentToken;
-                bool inQuotes = false;
-            
-                // Parse characters while respecting double-quoted substrings
-                for (char ch : args) {
-                    if (ch == '"') {
-                        inQuotes = !inQuotes; // Toggle quote state
-                    } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
-                        if (!currentToken.empty()) {
-                            tokens.push_back(currentToken);
-                            currentToken.clear();
-                        }
-                    } else {
-                        currentToken += ch;
-                    }
-                }
-                
-                // Catch the final token if non-empty
-                if (!currentToken.empty()) {
-                    tokens.push_back(currentToken);
-                }
-            
-                // Validate that exactly two arguments (source and destination) were parsed
-                if (tokens.size() == 2) {
-                    HandleCopy(tokens[0], tokens[1], resListId);
-                } else {
-                    PostResults(command, "Usage: copy <source> <destination> (use quotes for paths with spaces)", resListId);
-                }
-            
-                DeleteCommandCard(cmdId);
-            }
             else if (command.rfind("execute ", 0) == 0) {
-                HandleExecute(command.substr(8), resListId);
+                HandleExecute(ExtractShellCommandArgs(command, "execute"), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("download_file_winhttp ", 0) == 0) {
@@ -627,42 +655,42 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
             
                 DeleteCommandCard(cmdId);
             }
-            else if (command.rfind("unzip ", 0) == 0) {
-                std::string args = command.substr(6);
-                std::vector<std::string> tokens;
-                std::string currentToken;
-                bool inQuotes = false;
+            // else if (command.rfind("unzip ", 0) == 0) {
+            //     std::string args = command.substr(6);
+            //     std::vector<std::string> tokens;
+            //     std::string currentToken;
+            //     bool inQuotes = false;
             
-                // Parse characters while respecting double-quoted substrings
-                for (char ch : args) {
-                    if (ch == '"') {
-                        inQuotes = !inQuotes; // Toggle quote state
-                    } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
-                        if (!currentToken.empty()) {
-                            tokens.push_back(currentToken);
-                            currentToken.clear();
-                        }
-                    } else {
-                        currentToken += ch;
-                    }
-                }
+            //     // Parse characters while respecting double-quoted substrings
+            //     for (char ch : args) {
+            //         if (ch == '"') {
+            //             inQuotes = !inQuotes; // Toggle quote state
+            //         } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
+            //             if (!currentToken.empty()) {
+            //                 tokens.push_back(currentToken);
+            //                 currentToken.clear();
+            //             }
+            //         } else {
+            //             currentToken += ch;
+            //         }
+            //     }
                 
-                // Catch the final token if non-empty
-                if (!currentToken.empty()) {
-                    tokens.push_back(currentToken);
-                }
+            //     // Catch the final token if non-empty
+            //     if (!currentToken.empty()) {
+            //         tokens.push_back(currentToken);
+            //     }
             
-                // Validate that exactly two arguments (source and destination) were parsed
-                if (tokens.size() == 2) {
-                    HandleUnZip(tokens[0], tokens[1], resListId);
-                } else {
-                    PostResults(command, "Usage: unzip <zip_file> <destination_directory> (use quotes for paths with spaces)", resListId);
-                }
+            //     // Validate that exactly two arguments (source and destination) were parsed
+            //     if (tokens.size() == 2) {
+            //         HandleUnZip(tokens[0], tokens[1], resListId);
+            //     } else {
+            //         PostResults(command, "Usage: unzip <zip_file> <destination_directory> (use quotes for paths with spaces)", resListId);
+            //     }
             
-                DeleteCommandCard(cmdId);
-            }
+            //     DeleteCommandCard(cmdId);
+            // }
             else if (command.rfind("type ", 0) == 0) {
-                HandleType(command.substr(5), resListId);
+                HandleType(ExtractShellCommandArgs(command, "type"), resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (g_sessionActive) {
