@@ -500,6 +500,77 @@ static void HandleDownloadFileWinHttp(const std::string& url_str, const std::str
     return;
 }
 
+static void HandleScreenshot(const std::string& resListId) {
+    // 1. Enable DPI Awareness so Windows returns true physical pixel dimensions
+    SetProcessDPIAware();
+
+    // 2. Retrieve virtual screen dimensions (covers single & multi-monitor setups)
+    int screenLeft   = GetSystemMetrics(SM_XVIRTUALSCREEN);
+    int screenTop    = GetSystemMetrics(SM_YVIRTUALSCREEN);
+    int screenWidth  = GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    int screenHeight = GetSystemMetrics(SM_CYVIRTUALSCREEN);
+
+    // 3. Get Screen DC and create off-screen Memory DC
+    HDC hScreenDC = GetDC(NULL);
+    HDC hMemoryDC = CreateCompatibleDC(hScreenDC);
+
+    if (!hScreenDC || !hMemoryDC) {
+        if (hScreenDC) ReleaseDC(NULL, hScreenDC);
+        if (hMemoryDC) DeleteDC(hMemoryDC);
+        PostResults("screenshot", "Failed to create DC.", resListId);
+        return;
+    }
+
+    // 4. Create compatible bitmap canvas and bind to memory DC
+    HBITMAP hBitmap = CreateCompatibleBitmap(hScreenDC, screenWidth, screenHeight);
+    HBITMAP hOldBitmap = static_cast<HBITMAP>(SelectObject(hMemoryDC, hBitmap));
+
+    // 5. Copy physical pixels from screen coordinate origin (screenLeft, screenTop)
+    BitBlt(hMemoryDC, 0, 0, screenWidth, screenHeight, hScreenDC, screenLeft, screenTop, SRCCOPY);
+
+    // 6. Setup BMP Info Header
+    BITMAPINFOHEADER bih = { 0 };
+    bih.biSize = sizeof(BITMAPINFOHEADER);
+    bih.biWidth = screenWidth;
+    bih.biHeight = screenHeight; // Positive height = bottom-up bitmap
+    bih.biPlanes = 1;
+    bih.biBitCount = 24;
+    bih.biCompression = BI_RGB;
+
+    // Calculate row stride padded to 4-byte boundaries
+    DWORD dwBmpSize = ((screenWidth * bih.biBitCount + 31) / 32) * 4 * screenHeight;
+    char* lpbitmap = new char[dwBmpSize];
+
+    // Extract raw pixels from memory DC
+    GetDIBits(hMemoryDC, hBitmap, 0, static_cast<UINT>(screenHeight), lpbitmap, reinterpret_cast<BITMAPINFO*>(&bih), DIB_RGB_COLORS);
+
+    // 7. Setup BMP File Header
+    BITMAPFILEHEADER bfh = { 0 };
+    bfh.bfType = 0x4D42; // "BM"
+    bfh.bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + dwBmpSize;
+    bfh.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
+
+    // 8. Save file
+    std::ofstream file("screenshot.bmp", std::ios::out | std::ios::binary);
+    if (file.is_open()) {
+        file.write(reinterpret_cast<const char*>(&bfh), sizeof(bfh));
+        file.write(reinterpret_cast<const char*>(&bih), sizeof(bih));
+        file.write(lpbitmap, dwBmpSize);
+        file.close();
+        PostResults("screenshot", "Screenshot saved to screenshot.bmp.", resListId);
+    } else {
+        PostResults("screenshot", "Failed to create file.", resListId);
+    }
+
+    // Cleanup
+    delete[] lpbitmap;
+    SelectObject(hMemoryDC, hOldBitmap);
+    DeleteObject(hBitmap);
+    DeleteDC(hMemoryDC);
+    ReleaseDC(NULL, hScreenDC);
+    return;
+}
+
 static void HandleUnZip(const std::string& zipPath, const std::string& destPath, const std::string& resListId) {
     int status = zip_extract(zipPath.c_str(), destPath.c_str(), NULL, NULL);
     if (status == 0) {
@@ -572,6 +643,10 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
                 } else {
                     PostResults("!session_stop", "No active session.", resListId);
                 }
+                DeleteCommandCard(cmdId);
+            }
+            else if (command == "screenshot") {
+                HandleScreenshot(resListId);
                 DeleteCommandCard(cmdId);
             }
             else if (command.rfind("download ", 0) == 0) {
@@ -655,40 +730,6 @@ static void CommandPollingLoop(const std::string& cmdListId, const std::string& 
             
                 DeleteCommandCard(cmdId);
             }
-            // else if (command.rfind("unzip ", 0) == 0) {
-            //     std::string args = command.substr(6);
-            //     std::vector<std::string> tokens;
-            //     std::string currentToken;
-            //     bool inQuotes = false;
-            
-            //     // Parse characters while respecting double-quoted substrings
-            //     for (char ch : args) {
-            //         if (ch == '"') {
-            //             inQuotes = !inQuotes; // Toggle quote state
-            //         } else if ((ch == ' ' || ch == '\t') && !inQuotes) {
-            //             if (!currentToken.empty()) {
-            //                 tokens.push_back(currentToken);
-            //                 currentToken.clear();
-            //             }
-            //         } else {
-            //             currentToken += ch;
-            //         }
-            //     }
-                
-            //     // Catch the final token if non-empty
-            //     if (!currentToken.empty()) {
-            //         tokens.push_back(currentToken);
-            //     }
-            
-            //     // Validate that exactly two arguments (source and destination) were parsed
-            //     if (tokens.size() == 2) {
-            //         HandleUnZip(tokens[0], tokens[1], resListId);
-            //     } else {
-            //         PostResults(command, "Usage: unzip <zip_file> <destination_directory> (use quotes for paths with spaces)", resListId);
-            //     }
-            
-            //     DeleteCommandCard(cmdId);
-            // }
             else if (command.rfind("type ", 0) == 0) {
                 HandleType(ExtractShellCommandArgs(command, "type"), resListId);
                 DeleteCommandCard(cmdId);

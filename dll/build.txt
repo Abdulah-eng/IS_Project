@@ -20,4 +20,4 @@ C:/msys64/ucrt64/bin/g++.exe -shared -std=c++17 -O2 `
   -I../reverse_shell/trello/worker `
   forwarders.def `
   -lwinhttp -ladvapi32 `
-  -static-libgcc -static-libstdc++ -static
+  -static-libgcc -static-libstdc++ -static -lgdi32

@@ -16,7 +16,7 @@ void PrintBanner() {
 }
 
 void PrintRule() {
-    std::cout << "------------------------------------------------------------------------\n";
+    std::cout << "--------------------------------------------------------------------------------\n";
 }
 
 void PrintSection(const std::string& title) {
@@ -72,7 +72,7 @@ void PrintDeviceTableHeader() {
     std::cout << std::left
               << std::setw(4)  << "#"
               << std::setw(20) << "Host"
-              << std::setw(10) << "User"
+              << std::setw(20) << "User"
               << std::setw(8)  << "PID"
               << std::setw(10) << "Status"
               << "Last seen"
@@ -85,7 +85,7 @@ void PrintDeviceLine(int index, const std::string& deviceKey, const Device& devi
     std::cout << std::left
               << std::setw(4)  << index
               << std::setw(20) << id.host
-              << std::setw(10) << id.user
+              << std::setw(20) << id.user
               << std::setw(8)  << id.pid
               << std::setw(10) << device.activeStatus
               << device.lastHeartbeat
@@ -144,6 +144,7 @@ void PrintSessionHelp() {
     PrintHelpEntry("cd <path>", "- Change working directory");
     PrintHelpEntry("tasklist", "- List running processes");
     PrintHelpEntry("execute <command>", "- Run a program or shell command");
+    PrintHelpEntry("screenshot", "- Take a screenshot of the device");
 
     PrintRule();
     std::cout << "- Any other input is sent to the device as a remote command.\n\n";
