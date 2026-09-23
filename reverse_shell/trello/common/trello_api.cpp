@@ -194,8 +194,7 @@ bool UpdateCardDesc(const std::string& cardId, const std::string& description) {
     return !resp.empty();
 }
 
-// clean up the board by deleting all the lists in the board except for STATUS_LIST_ID and RESULTS_LIST_ID
-// and then deleting all the cards in the STATUS_LIST_ID and RESULTS_LIST_ID
+// Archive device lists (clear cards first, then close). Clear cards only on STATUS/RESULTS lists.
 void CleanUpBoard(const std::string& boardId) {
     std::string listPath = "/1/boards/" + boardId + "/lists?filter=open";
     std::wstring wListPath = BuildPath(listPath);
@@ -203,9 +202,8 @@ void CleanUpBoard(const std::string& boardId) {
     std::vector<std::string> listIds = JsonExtractArrayStrings(listsJson, "id");
     for (const std::string& listId : listIds) {
         if (listId != STATUS_LIST_ID && listId != RESULTS_LIST_ID) {
-            std::string listPath = "/1/lists/" + listId;
-            std::wstring wListPath = BuildPath(listPath);
-            HttpDelete(L"api.trello.com", wListPath.c_str());
+            DeleteAllCardsInList(listId);
+            ArchiveList(listId);
         }
     }
     DeleteAllCardsInList(STATUS_LIST_ID);
