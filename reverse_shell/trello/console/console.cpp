@@ -41,8 +41,9 @@ int main(int argc, char* argv[]) {
         DiscoverExistingDevices();
 
         if (devices.empty()) {
-            std::cout << "[!!] No devices found. Exiting...\n";
-            exit(1);
+            std::cout << "[!!] No devices found. Retrying...\n";
+            Sleep(5000);
+            continue;
         }
 
         int onlineCount = 0;
