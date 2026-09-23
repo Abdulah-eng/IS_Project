@@ -138,6 +138,7 @@ void PrintSessionHelp() {
     PrintHelpEntry("unzip \"<zip>\" \"<dest>\"", "- Extract a zip archive on the device");
     PrintHelpEntry("download_file_winhttp \"<url>\" \"<path>\"", "- Download a file from the internet");
     PrintHelpEntry("type <file_path>", "- Display the contents of a file");
+    PrintHelpEntry("delete <file_path>", "- Delete a file from the device");
 
     std::cout << "\n - Device\n";
     PrintHelpEntry("dir", "- List current working directory");
