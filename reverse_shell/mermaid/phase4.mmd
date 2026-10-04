@@ -1,0 +1,27 @@
+flowchart TD
+    Start([Start Management Loop]) --> ScanRegs["Execute NewMachineRegistrations()<br>Scan RESULTS_LIST_ID for HOST|USER|PID cards"]
+    
+    ScanRegs --> InspectCard{"List IDs already present in description?"}
+    
+    InspectCard -- Yes --> LoadMap["Load endpoint into local active devices map"]
+    InspectCard -- No --> Provision["Provision dedicated Trello lists:<br>1. HOST:USER:PID:Commands<br>2. HOST:USER:PID:Results"]
+    
+    Provision --> WriteJSON["Write JSON payload (cmdListId, resListId) to card description"]
+    WriteJSON --> RegMem["Register device in memory"]
+    
+    LoadMap --> WaitCount["5-second countdown wait"]
+    RegMem --> WaitCount
+    
+    WaitCount --> EvalStart["Evaluate Endpoint Availability (devices.cpp)"]
+    
+    EvalStart --> CalcAge["Calculate heartbeat timestamp age vs. current system time"]
+    
+    CalcAge --> CheckStatus{"Status card exists on STATUS_LIST_ID<br>& Heartbeat age <= 60 seconds?"}
+    
+    CheckStatus -- Yes --> FlagOnline["Flag device as ONLINE"]
+    CheckStatus -- No --> FlagOffline["Mark device as OFFLINE / Exclude from selection menu"]
+    
+    FlagOnline --> End([Proceed to Interactive Selection Menu])
+    FlagOffline --> End
+
+    End --> SelectSystem([Select a System Card])

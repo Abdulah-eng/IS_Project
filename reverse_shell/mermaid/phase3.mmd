@@ -1,0 +1,19 @@
+graph TD
+    TS["Trello Service"]
+    CWT["Command Worker Thread"]
+    HWT["Heartbeat Worker Thread"]
+
+    %% Command Flow
+    CWT -->|"1. Poll Pending Tasks"| TS
+    TS -->|"2. Return Commands & Accept Output"| CWT
+
+    %% Heartbeat Flow
+    HWT -->|"1. Send Health Timestamp"| TS
+    TS -->|"2. Confirm Heartbeat Status"| HWT
+
+    classDef serviceStyle fill:#0f172a,stroke:#f59e0b,stroke-width:2px,color:#fff;
+    classDef threadStyle fill:#1f2937,stroke:#3b82f6,stroke-width:2px,color:#fff;
+
+    class TS serviceStyle;
+    class CWT,HWT threadStyle;
+    

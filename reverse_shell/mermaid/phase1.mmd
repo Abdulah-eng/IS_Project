@@ -1,0 +1,27 @@
+%%{init: {
+  'sequence': {
+    'actorMargin': 120,
+    'messageMargin': 25
+  }
+}}%%
+sequenceDiagram
+    autonumber
+
+    participant Host as Host System
+    participant Agent as Agent (TrelloSync)
+    participant Service as Trello Service
+
+    Note over Agent: 1. Host Identification
+
+    Agent->>Host: Query System Info<br/>(Hostname, User, PID)
+    Host-->>Agent: Return Device Identity
+    
+    Note over Agent, Service: 2. Initial Registration
+
+    Agent->>Service: Create Unassigned<br/>Registration Card
+    Service-->>Agent: Return Registration Card ID
+
+    loop Provisioning Wait (Every 5s)
+        Agent->>Service: Check Registration Card<br/>for Assigned Lists
+        Service-->>Agent: Return Card Details<br/>(Unassigned)
+    end

@@ -1,0 +1,15 @@
+sequenceDiagram
+    autonumber
+    participant Agent as Agent (TrelloSync)
+    participant Service as Trello Service
+    participant Console as Operator Console
+
+    Note over Console, Service: 1. Discovery & Provisioning
+    Console->>Service: Scan for Unassigned Registration Cards
+    Console->>Service: Create Dedicated Command & Result Lists
+    Console->>Service: Write Assigned List IDs to Registration Card
+
+    Note over Agent, Service: 2. Activation Handshake
+    Service-->>Agent: Deliver Assigned List IDs
+    Agent->>Service: Publish Initial "Online" Status Signal
+    Service-->>Agent: Return Status Card ID
