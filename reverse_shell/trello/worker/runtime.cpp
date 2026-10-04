@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <iomanip>
 
+namespace fs = std::filesystem;
 std::atomic<int> g_commandPollIntervalSecs{10};
 
 static std::string GetSystemName() {
@@ -88,10 +89,14 @@ static void HandleDownload(const std::string& filePath, const std::string& resLi
 }
 
 static void deleteFile(const std::string& filePath, const std::string& resListId) {
-    if (std::filesystem::remove(filePath)) {
-        PostResults("delete " + filePath, "File deleted successfully: " + filePath, resListId);
+    std::error_code ec;
+    bool removed = std::filesystem::remove(fs::path(filePath), ec);
+    if (ec) {
+        PostResults("delete " + filePath, "Delete error: " + ec.message(), resListId);
+    } else if (!removed) {
+        PostResults("delete " + filePath, "Delete failed: path does not exist or is a non-empty directory: " + filePath, resListId);
     } else {
-        PostResults("delete " + filePath, "Failed to delete file: " + filePath, resListId);
+        PostResults("delete " + filePath, "File deleted successfully: " + filePath, resListId);
     }
     return;
 }
@@ -130,8 +135,6 @@ static void HandleUpload(const std::string& stagingCardId, const std::string& re
     PostResults(command, "Saved: " + localPath, resListId);
     std::cout << "[+] Inbound file saved: " << localPath << std::endl;
 }
-
-namespace fs = std::filesystem;
 
 static std::tm GetLocalTime(fs::file_time_type ftime) {
     auto sysTime = std::chrono::time_point_cast<std::chrono::system_clock::duration>(
@@ -193,6 +196,7 @@ static std::string ExtractShellCommandArgs(const std::string& command, const std
     // Trims leading spaces from the command string.
     std::string rest = TrimShellLeadingSpace(command.substr(cmdName.size()));
     // Strips enclosing quotes from the command string.
+    rest = StripEnclosingQuotes(rest);
     return rest;
 }
 
