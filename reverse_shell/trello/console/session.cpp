@@ -220,7 +220,7 @@ void RunInteractiveSession(const std::string& deviceKey,
             continue;
         }
 
-        PostBoardCommand(cmdListId, cmd);
+        std::string cmdCardId = PostBoardCommand(cmdListId, cmd);
 
         const int maxTries = 5;
         bool gotOutput = false;
@@ -243,7 +243,10 @@ void RunInteractiveSession(const std::string& deviceKey,
         if (!gotOutput) {
             std::cout << "[!!] No response after " << maxTries * pollIntervalSecs
                       << "s (poll=" << pollIntervalSecs << "s x " << maxTries << " tries)\n";
+            std::cout << "Deleting command card" << std::endl;
+            HttpDelete(L"api.trello.com", BuildPath("/1/cards/" + cmdCardId).c_str());
         }
+
         std::cout << "\n";
     }
 }
