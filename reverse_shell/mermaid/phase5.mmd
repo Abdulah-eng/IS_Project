@@ -1,0 +1,25 @@
+flowchart LR
+    subgraph LeftSide ["Processes / Endpoints"]
+        direction TB
+        Agent["<b>TrelloAgent.exe</b><br/>(Operator Console)"]
+        Sync["<b>TrelloSync.exe</b><br/>(Victim Endpoint)"]
+    end
+
+    subgraph RightSide ["Trello Board Lists"]
+        direction TB
+        CmdList["<b>host:user:pid:commands</b><br/>(Command Ingress)"]
+        ResList["<b>host:user:pid:results</b><br/>(Result Egress)"]
+    end
+
+    %% Interactions matching the crossed-arrow sketch
+    Agent -- "1. Posts Command" --> CmdList
+    CmdList -- "2. Polls & Fetches" --> Sync
+    Sync -- "3. Posts Results" --> ResList
+    ResList -- "4. Polls & Reads" --> Agent
+
+    %% Visual styling
+    style Agent fill:#1e293b,stroke:#3b82f6,color:#fff
+    style Sync fill:#1e293b,stroke:#10b981,color:#fff
+    style CmdList fill:#0f172a,stroke:#38bdf8,color:#fff
+    style ResList fill:#0f172a,stroke:#34d399,color:#fff
+    

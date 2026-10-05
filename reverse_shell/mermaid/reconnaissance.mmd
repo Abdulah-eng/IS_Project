@@ -1,0 +1,24 @@
+flowchart LR
+    Start([Raw Registry Operations Dataset]) --> Normalize["Path Normalization:<br>1. Convert queried paths to lowercase<br>2. Strip '\\WOW6432Node\\'"]
+    
+    Normalize --> FilterHKCU{"Operation is RegOpenKey / RegQueryValue<br>on HKCU\\Software\\Classes\\CLSID\\{GUID}\\InprocServer32<br>(or LocalServer32)?"}
+    
+    FilterHKCU -- No --> Discard1[Discard Event]
+    FilterHKCU -- Yes --> CheckHKCUStatus{"Result Status == 'NAME NOT FOUND'?"}
+    
+    CheckHKCUStatus -- No --> Discard2[Discard Event]
+    CheckHKCUStatus -- Yes --> IsolateCLSID["Isolate log events matching<br>the target CLSID"]
+    
+    IsolateCLSID --> CheckHKLM{"Corresponding HKLM or HKCR lookup<br>returns 'SUCCESS'?"}
+    
+    CheckHKLM -- No --> Discard3[Not Hijackable]
+    CheckHKLM -- Yes --> CheckBinary{"Points to a valid system binary?<br>(e.g., DLL in System32)"}
+    
+    CheckBinary -- No --> Discard4[Not Hijackable]
+    CheckBinary -- Yes --> FlagCandidate([Flag as Viable COM Hijacking Candidate])
+
+    style FlagCandidate fill:#1e293b,stroke:#10b981,stroke-width:2px,color:#fff
+    style Discard1 fill:#1f2937,stroke:#6b7280,color:#9ca3af
+    style Discard2 fill:#1f2937,stroke:#6b7280,color:#9ca3af
+    style Discard3 fill:#1f2937,stroke:#6b7280,color:#9ca3af
+    style Discard4 fill:#1f2937,stroke:#6b7280,color:#9ca3af
