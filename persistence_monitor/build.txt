@@ -12,6 +12,8 @@ cl /EHsc /std:c++17 ^
 # MinGW g++
 g++ -std=c++17 -municode main.cpp core/Utils.cpp core/Reporter.cpp core/PersistenceMonitor.cpp techniques/StartupPersistenceChecker.cpp techniques/ComPersistenceChecker.cpp -lws2_32 -o persistence_monitor.exe
 
+# Edit config.h (technique, paths, collector IP/port) before building.
+
 # Example JSON line received on the collector (TCP):
 # {"timestamp":1734000000,"technique":"startup","persistence_target":"C:\\...\\Startup",
 #  "payload_path":"C:\\path\\agent.exe","file_present":true,"process_alive":true,"persistence_alive":true}
