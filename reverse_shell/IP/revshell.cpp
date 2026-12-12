@@ -80,7 +80,7 @@ void StdoutToSocket() {
 
 int main() {
 
-    const char* ip = "192.168.137.189";
+    const char* ip = "10.254.16.34";
     int port = 4444;
 
     // --- Winsock init ---
