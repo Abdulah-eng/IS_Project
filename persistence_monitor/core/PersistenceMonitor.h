@@ -1,7 +1,7 @@
 #pragma once
 
+#include "IReportSink.h"
 #include "IPersistenceChecker.h"
-#include "Reporter.h"
 
 #include <chrono>
 #include <memory>
@@ -13,7 +13,7 @@ public:
 
     PersistenceMonitor(std::wstring payload_path,
                        std::unique_ptr<IPersistenceChecker> checker,
-                       Reporter reporter);
+                       std::unique_ptr<IReportSink> sink);
 
     void Run();
 
@@ -23,5 +23,5 @@ private:
     std::wstring payload_path_;
     std::wstring exe_name_;
     std::unique_ptr<IPersistenceChecker> checker_;
-    Reporter reporter_;
+    std::unique_ptr<IReportSink> sink_;
 };

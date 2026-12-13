@@ -1,19 +1,32 @@
-# persistence_monitor — modular health reporter
+# persistence_monitor — build controller + client (Firebase)
+#
+# Output:
+#   system_a.exe  — controller (list clients, online/offline, view health)
+#   system_b.exe  — client agent (health checks -> Firebase every 30s)
+#
+# Config:
+#   firebase/config.h         — Firebase API key, DB host, System A login
+#   firebase/client_config.h  — per machine: payload path, startup vs COM (edit before each system_b build)
+#
+# RTDB: /clients/<uid>/meta  and  /clients/<uid>/health
+# Rules: publish firebase/database.rules.json in Firebase Console -> Realtime Database -> Rules
 
 cd C:\Users\abdul\Downloads\projects\Auto-COM\persistence_monitor
 
-# MSVC (Developer Command Prompt)
-cl /EHsc /std:c++17 ^
-  main.cpp ^
-  core\Utils.cpp core\Reporter.cpp core\PersistenceMonitor.cpp ^
+# --- System A (controller) ---
+# MSVC:
+cl /EHsc /std:c++17 firebase\system_a.cpp /Fe:system_a.exe winhttp.lib
+# MinGW:
+g++ -std=c++17 firebase/system_a.cpp -lwinhttp -o system_a.exe
+
+# --- System B (client) ---
+# MSVC:
+cl /EHsc /std:c++17 /I. firebase\system_b.cpp firebase\FirebaseReportSink.cpp ^
+  core\Utils.cpp core\HealthReport.cpp core\PersistenceMonitor.cpp ^
   techniques\StartupPersistenceChecker.cpp techniques\ComPersistenceChecker.cpp ^
-  /Fe:persistence_monitor.exe ws2_32.lib
-
-# MinGW g++
-g++ -std=c++17 -municode main.cpp core/Utils.cpp core/Reporter.cpp core/PersistenceMonitor.cpp techniques/StartupPersistenceChecker.cpp techniques/ComPersistenceChecker.cpp -lws2_32 -o persistence_monitor.exe
-
-# Edit config.h (technique, paths, collector IP/port) before building.
-
-# Example JSON line received on the collector (TCP):
-# {"timestamp":1734000000,"technique":"startup","persistence_target":"C:\\...\\Startup",
-#  "payload_path":"C:\\path\\agent.exe","file_present":true,"process_alive":true,"persistence_alive":true}
+  /Fe:system_b.exe winhttp.lib
+# MinGW:
+g++ -std=c++17 -I. firebase/system_b.cpp firebase/FirebaseReportSink.cpp ^
+  core/Utils.cpp core/HealthReport.cpp core/PersistenceMonitor.cpp ^
+  techniques/StartupPersistenceChecker.cpp techniques/ComPersistenceChecker.cpp ^
+  -lwinhttp -o system_b.exe

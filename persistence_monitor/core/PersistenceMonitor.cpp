@@ -7,11 +7,11 @@
 
 PersistenceMonitor::PersistenceMonitor(std::wstring payload_path,
                                        std::unique_ptr<IPersistenceChecker> checker,
-                                       Reporter reporter)
+                                       std::unique_ptr<IReportSink> sink)
     : payload_path_(std::move(payload_path)),
       exe_name_(GetFileName(payload_path_)),
       checker_(std::move(checker)),
-      reporter_(std::move(reporter)) {}
+      sink_(std::move(sink)) {}
 
 HealthSnapshot PersistenceMonitor::CollectHealth() const {
     HealthSnapshot health;
@@ -24,9 +24,8 @@ HealthSnapshot PersistenceMonitor::CollectHealth() const {
 void PersistenceMonitor::Run() {
     while (true) {
         HealthSnapshot health = CollectHealth();
-        std::string json_body = reporter_.BuildJson(*checker_, payload_path_, health);
 
-        if (reporter_.Send(json_body)) {
+        if (sink_->Publish(*checker_, payload_path_, health)) {
             std::cout << "[+] Report sent at " << std::time(nullptr) << "\n";
         } else {
             std::cerr << "[-] Failed to send report\n";

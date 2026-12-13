@@ -107,17 +107,40 @@ inline FirebaseAuthSession SignInWithEmail(const std::wstring& apiKey, const std
     return { ExtractJsonField(resp, "idToken"), ExtractJsonField(resp, "localId") };
 }
 
-// 3. Write / Update JSON at a Database Path
-inline bool FirebasePutJson(const std::wstring& dbHost, const std::string& dbPath, const std::string& idToken, const std::string& jsonPayload) {
+// 3. Read JSON at a Database Path
+inline std::string FirebaseGetJson(const std::wstring& dbHost, const std::string& dbPath,
+                                   const std::string& idToken) {
+    std::wstring wPath(dbPath.begin(), dbPath.end());
+    std::wstring wToken(idToken.begin(), idToken.end());
+    std::wstring fullPath = wPath + L".json?auth=" + wToken;
+    return WinHttpRequest(dbHost, fullPath, L"GET");
+}
+
+struct FirebaseWriteResult {
+    bool ok = false;
+    std::string response;
+};
+
+// 4. Write / Update JSON at a Database Path
+inline FirebaseWriteResult FirebasePutJsonEx(const std::wstring& dbHost, const std::string& dbPath,
+                                             const std::string& idToken,
+                                             const std::string& jsonPayload) {
     std::wstring wPath(dbPath.begin(), dbPath.end());
     std::wstring wToken(idToken.begin(), idToken.end());
     std::wstring fullPath = wPath + L".json?auth=" + wToken;
 
-    std::string resp = WinHttpRequest(dbHost, fullPath, L"PUT", jsonPayload);
-    return !resp.empty() && resp.find("\"error\"") == std::string::npos;
+    FirebaseWriteResult result;
+    result.response = WinHttpRequest(dbHost, fullPath, L"PUT", jsonPayload);
+    result.ok = !result.response.empty() && result.response.find("\"error\"") == std::string::npos;
+    return result;
 }
 
-// 4. Real-Time Server-Sent Events (SSE) Listener (Blocking Loop)
+inline bool FirebasePutJson(const std::wstring& dbHost, const std::string& dbPath,
+                            const std::string& idToken, const std::string& jsonPayload) {
+    return FirebasePutJsonEx(dbHost, dbPath, idToken, jsonPayload).ok;
+}
+
+// 5. Real-Time Server-Sent Events (SSE) Listener (Blocking Loop)
 inline void FirebaseStream(
     const std::wstring& dbHost,
     const std::string& dbPath,

