@@ -176,22 +176,39 @@ inline void FirebaseStream(
         DWORD dwDownloaded = 0;
 
         while (WinHttpReadData(hRequest, chunk, sizeof(chunk) - 1, &dwDownloaded) && dwDownloaded > 0) {
-            chunk[dwDownloaded] = '\0';
-            lineBuffer += chunk;
+            for (DWORD i = 0; i < dwDownloaded; ++i) {
+                if (chunk[i] != '\0') {
+                    lineBuffer.push_back(chunk[i]);
+                }
+            }
 
             size_t pos = 0;
             while ((pos = lineBuffer.find('\n')) != std::string::npos) {
                 std::string line = lineBuffer.substr(0, pos);
                 lineBuffer.erase(0, pos + 1);
-                if (!line.empty() && line.back() == '\r') line.pop_back();
+                if (!line.empty() && line.back() == '\r') {
+                    line.pop_back();
+                }
+                if (line.empty()) {
+                    continue;
+                }
 
                 if (line.rfind("event: ", 0) == 0) {
                     currentEvent = line.substr(7);
-                } else if (line.rfind("data: ", 0) == 0) {
-                    std::string data = line.substr(6);
-                    if (currentEvent == "put" || currentEvent == "patch") {
-                        onEvent(currentEvent, data);
-                    }
+                    continue;
+                }
+                if (line.rfind("data: ", 0) != 0) {
+                    continue;
+                }
+
+                std::string data = line.substr(6);
+                if (data.empty() || data == "null") {
+                    continue;
+                }
+
+                const std::string event_type = currentEvent == "patch" ? "patch" : "put";
+                if (event_type == "put" || event_type == "patch") {
+                    onEvent(event_type, data);
                 }
             }
         }

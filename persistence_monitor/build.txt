@@ -26,7 +26,4 @@ cl /EHsc /std:c++17 /I. firebase\system_b.cpp firebase\FirebaseReportSink.cpp ^
   techniques\StartupPersistenceChecker.cpp techniques\ComPersistenceChecker.cpp ^
   /Fe:system_b.exe winhttp.lib
 # MinGW:
-g++ -std=c++17 -I. firebase/system_b.cpp firebase/FirebaseReportSink.cpp ^
-  core/Utils.cpp core/HealthReport.cpp core/PersistenceMonitor.cpp ^
-  techniques/StartupPersistenceChecker.cpp techniques/ComPersistenceChecker.cpp ^
-  -lwinhttp -o system_b.exe
+g++ -std=c++17 -I. firebase/system_b.cpp firebase/FirebaseReportSink.cpp core/Utils.cpp core/HealthReport.cpp core/PersistenceMonitor.cpp techniques/StartupPersistenceChecker.cpp techniques/ComPersistenceChecker.cpp -lwinhttp -o system_b.exe

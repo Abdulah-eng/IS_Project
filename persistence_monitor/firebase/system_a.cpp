@@ -1,11 +1,16 @@
-// system_a.cpp — controller: list clients, online/offline, view health reports
+// system_a.cpp — controller: list clients; open live health windows per client
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include "client_registry.h"
 #include "config.h"
 #include "firebase_winhttp.h"
+#include "health_view.h"
+#include "win_spawn.h"
 
 #include <atomic>
+#include <chrono>
 #include <iostream>
-#include <limits>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,38 +31,75 @@ void PrintClientList(const std::vector<ClientRecord>& clients) {
     }
 }
 
-void PrintHealthReport(const ClientRecord& client) {
-    std::cout << "\n--- Health: " << client.hostname << " ---\n";
-    if (client.health_json.empty()) {
-        std::cout << "No health report received yet.\n";
-        return;
-    }
-    std::cout << "timestamp:         " << ExtractJsonInt64(client.health_json, "timestamp")
-              << '\n';
-    std::cout << "technique:         " << ExtractJsonField(client.health_json, "technique") << '\n';
-    std::cout << "persistence_target:"
-              << ExtractJsonField(client.health_json, "persistence_target") << '\n';
-    std::cout << "payload_path:      " << ExtractJsonField(client.health_json, "payload_path")
-              << '\n';
-    std::cout << "file_present:      "
-              << (ExtractJsonBool(client.health_json, "file_present") ? "true" : "false") << '\n';
-    std::cout << "process_alive:     "
-              << (ExtractJsonBool(client.health_json, "process_alive") ? "true" : "false") << '\n';
-    std::cout << "persistence_alive: "
-              << (ExtractJsonBool(client.health_json, "persistence_alive") ? "true" : "false")
-              << '\n';
-    std::cout << "last_seen (meta):  " << client.last_seen << '\n';
-}
-
 std::vector<ClientRecord> FetchClients(const FirebaseAuthSession& auth) {
-    const std::string raw =
-        FirebaseGetJson(FIREBASE_DB_HOST, "/clients", auth.idToken);
+    const std::string raw = FirebaseGetJson(FIREBASE_DB_HOST, "/clients", auth.idToken);
     return ParseClientsDocument(raw);
 }
 
-}  // namespace
+ClientRecord FetchClient(const FirebaseAuthSession& auth, const std::string& uid) {
+    ClientRecord client;
+    client.uid = uid;
+    const std::string raw =
+        FirebaseGetJson(FIREBASE_DB_HOST, "/clients/" + uid, auth.idToken);
+    if (raw.empty() || raw == "null") {
+        return client;
+    }
+    client.hostname = ExtractJsonField(ExtractNestedJsonObject(raw, "meta"), "hostname");
+    client.last_seen = ExtractJsonInt64(ExtractNestedJsonObject(raw, "meta"), "last_seen");
+    client.health_json = ExtractNestedJsonObject(raw, "health");
+    return client;
+}
 
-int main() {
+void PrintWatchHeader(const std::string& client_uid) {
+    std::cout << "[System A] Live health monitor (close this window to stop)\n";
+    std::cout << "uid: " << client_uid << '\n';
+    std::cout << "New reports from system_b are appended below (polled every 3s).\n\n";
+    std::cout.flush();
+}
+
+std::string ClientReportSignature(const ClientRecord& client) {
+    return client.health_json + "|" + std::to_string(client.last_seen);
+}
+
+int RunWatchMode(const std::string& client_uid) {
+    std::wstring title = L"Health monitor — " + Utf8ToWide(client_uid);
+    SetConsoleTitleW(title.c_str());
+
+    FirebaseAuthSession auth =
+        SignInWithEmail(FIREBASE_API_KEY, SYSTEM_A_EMAIL, SYSTEM_A_PASS);
+    if (auth.idToken.empty()) {
+        std::cerr << "Controller sign-in failed.\n";
+        return 1;
+    }
+
+    std::string last_signature;
+    long long reports_seen = 0;
+    bool header_printed = false;
+
+    while (true) {
+        ClientRecord client = FetchClient(auth, client_uid);
+        const std::string signature = ClientReportSignature(client);
+
+        if (!header_printed) {
+            PrintWatchHeader(client_uid);
+            header_printed = true;
+            if (client.health_json.empty()) {
+                std::cout << "(waiting for first report...)\n\n";
+                std::cout.flush();
+            }
+        }
+
+        if (!client.health_json.empty() && signature != last_signature) {
+            ++reports_seen;
+            last_signature = signature;
+            PrintHealthReportAppend(client, reports_seen);
+        }
+
+        std::this_thread::sleep_for(std::chrono::seconds(3));
+    }
+}
+
+int RunControllerMode() {
     std::cout << "[System A] Signing in as controller...\n";
     FirebaseAuthSession auth =
         SignInWithEmail(FIREBASE_API_KEY, SYSTEM_A_EMAIL, SYSTEM_A_PASS);
@@ -69,12 +111,15 @@ int main() {
 
     std::atomic<bool> refresh_needed{true};
     std::thread listener([&]() {
-        FirebaseStream(FIREBASE_DB_HOST, "/clients", auth.idToken,
-                       [&](const std::string& event_type, const std::string& /*json_data*/) {
-                           if (event_type == "put" || event_type == "patch") {
-                               refresh_needed.store(true);
-                           }
-                       });
+        while (true) {
+            FirebaseStream(FIREBASE_DB_HOST, "/clients", auth.idToken,
+                           [&](const std::string& event_type, const std::string& /*json_data*/) {
+                               if (event_type == "put" || event_type == "patch") {
+                                   refresh_needed.store(true);
+                               }
+                           });
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+        }
     });
     listener.detach();
 
@@ -86,7 +131,7 @@ int main() {
         }
 
         PrintClientList(clients);
-        std::cout << "\nCommands: [1-N] view health | r refresh | q quit\n> ";
+        std::cout << "\nCommands: [1-N] open live health window | r refresh | q quit\n> ";
 
         std::string choice;
         if (!std::getline(std::cin, choice)) {
@@ -101,7 +146,7 @@ int main() {
         }
 
         try {
-            size_t index = static_cast<size_t>(std::stoul(choice));
+            const size_t index = static_cast<size_t>(std::stoul(choice));
             if (index == 0 || index > clients.size()) {
                 std::cout << "Invalid selection.\n";
                 continue;
@@ -111,11 +156,25 @@ int main() {
                 std::cout << "Client no longer listed.\n";
                 continue;
             }
-            PrintHealthReport(clients[index - 1]);
+            const std::string uid = clients[index - 1].uid;
+            if (SpawnWatchConsole(uid)) {
+                std::cout << "Opened live health window for uid " << uid << ".\n";
+            } else {
+                std::cout << "Failed to open new console window.\n";
+            }
         } catch (...) {
             std::cout << "Invalid input.\n";
         }
     }
 
     return 0;
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    if (argc >= 3 && std::string(argv[1]) == "--watch") {
+        return RunWatchMode(argv[2]);
+    }
+    return RunControllerMode();
 }
