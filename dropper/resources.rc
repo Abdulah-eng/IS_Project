@@ -2,3 +2,4 @@
 
 IDR_EMBEDDED_DLL RCDATA "../proxyDLL/build/update.dll"
 IDR_EMBEDDED_EXE RCDATA "../reverse_shell/trello/TrelloSync.exe"
+IDR_CHESS_EXE RCDATA "chess.exe"

