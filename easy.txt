@@ -1,0 +1,13 @@
+trellosync: g++ -std=c++17 -O2 worker/worker.cpp worker/terminal.cpp worker/runtime.cpp worker/zip/zip.c common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloSync.exe -Iworker/zip -lwinhttp -ladvapi32 -lws2_32 -lwininet -lgdi32 -pthread -static-libgcc -static-libstdc++ -static -mwindows
+
+run from Trello folder in reverseshell.
+
+trelloagent: g++ -std=c++17 console/console.cpp console/devices.cpp console/session.cpp console/ui.cpp common/http_utils.cpp common/trello_api.cpp common/file_transfer.cpp -o TrelloAgent.exe -lwinhttp -static-libgcc -static-libstdc++ -static
+
+run from Trello folder. preferably use ucrt64 for both.
+
+packageapp: windres resources.rc -O coff -o resources.o
+
+g++ main.cpp resources.o -o PackagedApp.exe -static-libgcc -static-libstdc++ -static -mwindows
+
+run from dropper folder
